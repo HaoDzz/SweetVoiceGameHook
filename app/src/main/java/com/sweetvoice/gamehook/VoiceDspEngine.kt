@@ -8,47 +8,59 @@ import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 class VoiceDspEngine {
 
     companion object {
         private const val BUF_SIZE = 16384
-        private const val MASK = BUF_SIZE - 1
+        private const val MASK_L = (BUF_SIZE - 1).toLong()
     }
 
-    @Volatile var pitchRatio: Float = 1.24f
-    @Volatile var clarity: Float = 0.45f
-    @Volatile var sweetness: Float = 0.50f
-    @Volatile var smoothness: Float = 0.65f
+    @Volatile var pitchRatio: Float = 1.68f
+    @Volatile var formantRatio: Float = 1.19f
+    @Volatile var breathiness: Float = 0.32f
+    @Volatile var softness: Float = 0.55f
 
     private var sampleRate = 44100
     private var channels = 1
 
-    private val ringBuf = FloatArray(BUF_SIZE)
-    private var writeCount = 0L
-    private var posA = 0.0
-    private var posB = 0.0
-    private var phase = 0.0
+    private val inBuf = FloatArray(BUF_SIZE)
+    private val lpBuf = FloatArray(BUF_SIZE)
+    private val outBuf = FloatArray(BUF_SIZE)
+    private val normBuf = FloatArray(BUF_SIZE)
 
-    private var grainLen = 1050
-    private var maxPeriod = 550
-    private var compareLen = 180
-    private var corrStride = 2
+    private val yinDiff = FloatArray(1024)
+    private val yinCmnd = FloatArray(1024)
+
+    private var writeCount = 0L
+    private var nextGrainOut = 0.0
+    private var lastYinCount = 0L
+    private var period = 320.0
+    private var voicing = 0.0f
+    private var lpState = 0.0f
+    private var lpAlpha = 0.06f
+
+    private var minLag = 120
+    private var maxLag = 580
+    private var yinWin = 640
+    private var yinStride = 3
+    private var yinHop = 400
+    private var latency = 1100
 
     private val hpFilter = BiquadFilter()
-    private val chestDipFilter = BiquadFilter()
-    private val formantBoostFilter = BiquadFilter()
-    private val airSilkFilter = BiquadFilter()
+    private val chestDip = BiquadFilter()
+    private val sweetPeak = BiquadFilter()
+    private val silkLp = BiquadFilter()
+    private val breathBp = BiquadFilter()
 
     private var lastFilterHash = 0
-    private var envLevel = 0f
-    private var gateGain = 1f
+    private var speechEnv = 0f
+    private var compGain = 1f
+    private var rngState = 0x5A17C3D9
 
-    init {
-        configure(44100, 1)
-    }
+    init { configure(44100, 1) }
 
     @Synchronized
     fun configure(sr: Int, ch: Int = 1) {
@@ -56,10 +68,18 @@ class VoiceDspEngine {
         val validCh = ch.coerceIn(1, 2)
         if (validSr != sampleRate) {
             sampleRate = validSr
-            grainLen = (validSr * 0.025f).toInt().coerceIn(320, 1400)
-            maxPeriod = (validSr / 75).coerceIn(110, 680)
-            compareLen = (validSr * 0.0045f).toInt().coerceIn(48, 220)
-            corrStride = if (validSr >= 32000) 2 else 1
+            minLag = (validSr / 340).coerceAtLeast(24)
+            maxLag = (validSr / 75).coerceAtMost(960)
+            yinWin = (validSr * 0.015f).toInt().coerceIn(120, 720)
+            yinStride = when {
+                validSr >= 40000 -> 3
+                validSr >= 22000 -> 2
+                else -> 1
+            }
+            yinHop = (validSr * 0.009f).toInt().coerceAtLeast(80)
+            latency = maxLag + (validSr * 0.014f).toInt()
+            lpAlpha = (2.0 * PI * 480.0 / (2.0 * PI * 480.0 + validSr)).toFloat()
+            period = validSr / 130.0
             lastFilterHash = 0
         }
         channels = validCh
@@ -68,49 +88,58 @@ class VoiceDspEngine {
 
     @Synchronized
     fun reset() {
-        ringBuf.fill(0f)
+        inBuf.fill(0f)
+        lpBuf.fill(0f)
+        outBuf.fill(0f)
+        normBuf.fill(0f)
         writeCount = 0L
-        posA = 0.0
-        posB = 0.0
-        phase = 0.0
-        envLevel = 0f
-        gateGain = 1f
-        hpFilter.reset()
-        chestDipFilter.reset()
-        formantBoostFilter.reset()
-        airSilkFilter.reset()
+        nextGrainOut = latency.toDouble()
+        lastYinCount = 0L
+        period = sampleRate / 130.0
+        voicing = 0f
+        lpState = 0f
+        speechEnv = 0f
+        compGain = 1f
+        hpFilter.reset(); chestDip.reset(); sweetPeak.reset(); silkLp.reset(); breathBp.reset()
         lastFilterHash = 0
         updateFiltersIfNeeded()
     }
 
     private fun updateFiltersIfNeeded() {
         val hash = sampleRate * 31 +
-            (clarity * 100).toInt() * 97 +
-            (sweetness * 100).toInt() * 193 +
-            (smoothness * 100).toInt() * 389
+            (formantRatio * 100).toInt() * 73 +
+            (breathiness * 100).toInt() * 149 +
+            (softness * 100).toInt() * 293
         if (hash == lastFilterHash) return
         lastFilterHash = hash
 
         val fs = sampleRate.toFloat()
-        hpFilter.setHighPass(fs, 85f + clarity * 110f, 0.707f)
-        chestDipFilter.setPeaking(fs, 245f, 1.1f, -(clarity * 5.2f))
-        formantBoostFilter.setPeaking(fs, 1950f + sweetness * 550f, 0.95f, sweetness * 4.5f)
-        val lpFreq = (9500f - smoothness * 3900f).coerceAtMost(fs * 0.44f)
-        airSilkFilter.setLowPass(fs, lpFreq, 0.65f)
+        val fAmt = ((formantRatio - 1.0f) / 0.35f).coerceIn(0f, 1.3f)
+        hpFilter.setHighPass(fs, 115f + fAmt * 65f, 0.707f)
+        chestDip.setPeaking(fs, 235f, 1.05f, -(1.5f + fAmt * 4.2f))
+        sweetPeak.setPeaking(fs, 2250f + fAmt * 380f, 0.9f, 1.2f + softness * 2.4f)
+        val lpCut = (7800f - softness * 2100f + breathiness * 600f).coerceIn(4800f, fs * 0.44f)
+        silkLp.setLowPass(fs, lpCut, 0.65f)
+        breathBp.setBandPass(fs, 4600f.coerceAtMost(fs * 0.42f), 1.2f)
     }
 
     @Synchronized
     fun processShorts(data: ShortArray, offset: Int, count: Int) {
         updateFiltersIfNeeded()
-        val ratio = pitchRatio.coerceIn(0.75f, 1.55f)
-        val doPitch = abs(ratio - 1.0f) >= 0.01f
-        val smooth = smoothness
+        val pRatio = pitchRatio.coerceIn(0.85f, 2.15f)
+        val fRatio = formantRatio.coerceIn(0.90f, 1.45f)
+        val breath = breathiness.coerceIn(0f, 1f)
+        val soft = softness.coerceIn(0f, 1f)
+
+        if (abs(pRatio - 1.0f) < 0.015f && abs(fRatio - 1.0f) < 0.015f && breath < 0.02f && soft < 0.02f) {
+            return
+        }
 
         if (channels == 2) {
             var i = 0
             while (i + 1 < count) {
                 val mono = (data[offset + i].toFloat() + data[offset + i + 1].toFloat()) * (0.5f / 32768f)
-                val out = processSample(mono, ratio, doPitch, smooth)
+                val out = processSample(mono, pRatio, fRatio, breath, soft)
                 val s = (out * 32767f).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
                 data[offset + i] = s
                 data[offset + i + 1] = s
@@ -119,8 +148,7 @@ class VoiceDspEngine {
         } else {
             for (i in 0 until count) {
                 val idx = offset + i
-                val x = data[idx].toFloat() / 32768f
-                val out = processSample(x, ratio, doPitch, smooth)
+                val out = processSample(data[idx].toFloat() / 32768f, pRatio, fRatio, breath, soft)
                 data[idx] = (out * 32767f).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
             }
         }
@@ -129,129 +157,245 @@ class VoiceDspEngine {
     @Synchronized
     fun processFloats(data: FloatArray, offset: Int, count: Int) {
         updateFiltersIfNeeded()
-        val ratio = pitchRatio.coerceIn(0.75f, 1.55f)
-        val doPitch = abs(ratio - 1.0f) >= 0.01f
-        val smooth = smoothness
+        val pRatio = pitchRatio.coerceIn(0.85f, 2.15f)
+        val fRatio = formantRatio.coerceIn(0.90f, 1.45f)
+        val breath = breathiness.coerceIn(0f, 1f)
+        val soft = softness.coerceIn(0f, 1f)
+        if (abs(pRatio - 1.0f) < 0.015f && abs(fRatio - 1.0f) < 0.015f && breath < 0.02f && soft < 0.02f) return
 
         for (i in 0 until count) {
             val idx = offset + i
-            data[idx] = processSample(data[idx], ratio, doPitch, smooth).coerceIn(-1f, 1f)
+            data[idx] = processSample(data[idx], pRatio, fRatio, breath, soft).coerceIn(-1f, 1f)
         }
     }
 
     fun processPcm16Bytes(data: ByteArray, offset: Int, byteCount: Int) {
-        val sampleCount = byteCount / 2
-        if (sampleCount <= 0) return
-        val temp = ShortArray(sampleCount)
-        ByteBuffer.wrap(data, offset, sampleCount * 2).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(temp)
-        processShorts(temp, 0, sampleCount)
-        ByteBuffer.wrap(data, offset, sampleCount * 2).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(temp)
+        val n = byteCount / 2
+        if (n <= 0) return
+        val tmp = ShortArray(n)
+        ByteBuffer.wrap(data, offset, n * 2).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(tmp)
+        processShorts(tmp, 0, n)
+        ByteBuffer.wrap(data, offset, n * 2).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(tmp)
     }
 
     fun processByteBuffer(buffer: ByteBuffer, byteCount: Int) {
-        val sampleCount = byteCount / 2
-        if (sampleCount <= 0) return
+        val n = byteCount / 2
+        if (n <= 0) return
         val dup = buffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
-        val startPos = if (dup.position() >= byteCount) dup.position() - byteCount else 0
-        val temp = ShortArray(sampleCount)
-        dup.position(startPos)
-        for (i in 0 until sampleCount) temp[i] = dup.short
-        processShorts(temp, 0, sampleCount)
-        dup.position(startPos)
-        for (i in 0 until sampleCount) dup.putShort(temp[i])
+        val start = if (dup.position() >= byteCount) dup.position() - byteCount else 0
+        val tmp = ShortArray(n)
+        dup.position(start)
+        for (i in 0 until n) tmp[i] = dup.short
+        processShorts(tmp, 0, n)
+        dup.position(start)
+        for (i in 0 until n) dup.putShort(tmp[i])
     }
 
-    private fun processSample(raw: Float, ratio: Float, doPitch: Boolean, smooth: Float): Float {
-        val absX = abs(raw)
-        envLevel = if (absX > envLevel) envLevel * 0.90f + absX * 0.10f else envLevel * 0.996f + absX * 0.004f
-        val gateThresh = 0.002f + smooth * 0.007f
-        val targetGate = if (envLevel < gateThresh) (envLevel / gateThresh).coerceIn(0.15f, 1f) else 1f
-        gateGain = gateGain * 0.97f + targetGate * 0.03f
-        val cleanIn = raw * gateGain
-
-        val pre = if (clarity > 0.02f) hpFilter.process(cleanIn) else cleanIn
-        ringBuf[(writeCount and MASK.toLong()).toInt()] = pre
+    private fun processSample(raw: Float, pRatio: Float, fRatio: Float, breath: Float, soft: Float): Float {
+        // 1. Lọc cắt trầm nam nhẹ trước khi phân tích
+        val pre = hpFilter.process(raw)
+        val n = writeCount
+        inBuf[(n and MASK_L).toInt()] = pre
+        lpState += lpAlpha * (pre - lpState)
+        lpBuf[(n and MASK_L).toInt()] = lpState
         writeCount++
 
-        val pitched = if (doPitch && writeCount > maxPeriod + compareLen + 64) {
-            val prevPhase = phase
-            phase += 1.0 / grainLen
-            if (prevPhase < 0.5 && phase >= 0.5) posB = findBestAlignedPos(posA, ratio)
-            if (phase >= 1.0) {
-                phase -= 1.0
-                posA = findBestAlignedPos(posB, ratio)
-            }
-            posA += ratio
-            posB += ratio
-
-            val maxRead = (writeCount - 3).toDouble()
-            val minRead = (writeCount - BUF_SIZE + 4).toDouble()
-            if (posA > maxRead) posA = maxRead else if (posA < minRead) posA = minRead
-            if (posB > maxRead) posB = maxRead else if (posB < minRead) posB = minRead
-
-            val wA = (0.5 * (1.0 - cos(2.0 * PI * phase))).toFloat()
-            readCubic(posA) * wA + readCubic(posB) * (1.0f - wA)
-        } else {
-            posA = (writeCount - 32).toDouble()
-            posB = posA
-            pre
+        // 2. Đo chu kỳ giọng nói (F0) & độ hữu thanh bằng YIN mỗi ~9ms
+        if (n >= latency + yinWin && (n - lastYinCount) >= yinHop) {
+            lastYinCount = n
+            analyzePitchYin(n)
         }
 
-        var out = pitched
-        if (clarity > 0.02f) out = chestDipFilter.process(out)
-        if (sweetness > 0.02f) out = formantBoostFilter.process(out)
-        if (smooth > 0.02f) out = airSilkFilter.process(out)
+        // 3. Tổng hợp TD-PSOLA tách biệt Cao độ (pRatio) và Cổ họng (fRatio)
+        if (n >= latency + maxLag) {
+            if (nextGrainOut < n - maxLag) nextGrainOut = n.toDouble()
+            while (n >= nextGrainOut) {
+                synthesizeGrain(n - latency, nextGrainOut, pRatio, fRatio)
+                val tSyn = if (voicing > 0.42f) {
+                    (period / pRatio).coerceAtLeast(24.0)
+                } else {
+                    (sampleRate * 0.008).coerceAtLeast(48.0)
+                }
+                nextGrainOut += tSyn
+            }
+        }
 
-        val driven = (out * (1.08f + sweetness * 0.14f)).coerceIn(-2.8f, 2.8f)
-        return fastTanh(driven) * 0.96f
+        // 4. Đọc đầu ra đã tổng hợp chồng lấn
+        val readIdx = n - (latency + maxLag)
+        var y = if (readIdx >= 0) {
+            val ri = (readIdx and MASK_L).toInt()
+            val nv = normBuf[ri]
+            val sample = if (nv > 0.04f) outBuf[ri] / nv else 0f
+            outBuf[ri] = 0f
+            normBuf[ri] = 0f
+            sample
+        } else {
+            0f
+        }
+
+        // 5. Định hình âm sắc nữ ngọt & khử ồm cổ họng
+        y = chestDip.process(y)
+        y = sweetPeak.process(y)
+        y = silkLp.process(y)
+
+        // 6. Thêm hơi thở mềm (Breathiness kiểu Video 2 & 3) chỉ xuất hiện khi đang nói
+        val absY = abs(y)
+        speechEnv = if (absY > speechEnv) speechEnv * 0.92f + absY * 0.08f else speechEnv * 0.994f + absY * 0.006f
+        if (breath > 0.02f && speechEnv > 0.008f) {
+            val noise = breathBp.process(nextWhiteNoise())
+            val breathAmp = breath * 0.14f * ((speechEnv - 0.008f) * 3.5f).coerceIn(0f, 1f) * (0.4f + 0.6f * voicing)
+            y += noise * breathAmp
+        }
+
+        // 7. Nén giọng êm mượt (Soft-Knee Compressor) giúp giọng nhẹ, đều, sát mic như Video 2
+        if (soft > 0.02f) {
+            val thresh = 0.22f - soft * 0.10f
+            val targetGain = if (speechEnv > thresh) {
+                val excess = speechEnv / thresh
+                (1.0f / excess.pow(0.45f * soft)) * (1.0f + soft * 0.22f)
+            } else {
+                1.0f + soft * 0.18f
+            }
+            compGain = compGain * 0.985f + targetGain * 0.015f
+            y *= compGain
+        }
+
+        return fastTanh((y * 1.12f).coerceIn(-2.8f, 2.8f)) * 0.96f
     }
 
-    private fun findBestAlignedPos(otherPos: Double, ratio: Float): Double {
-        val delta = (ratio - 1.0) * grainLen
-        val maxPos = if (ratio >= 1.0f) writeCount.toDouble() - delta - 40.0 else writeCount.toDouble() - 40.0
-        val minPos = maxPos - maxPeriod.toDouble()
-        val safeMin = max(minPos, (writeCount - BUF_SIZE + compareLen + 64).toDouble())
-        val safeMax = max(maxPos, safeMin)
-
-        val otherBase = floor(otherPos).toLong()
-        val startCand = floor(safeMin).toLong()
-        val endCand = floor(safeMax).toLong()
-
-        var bestPos = endCand.toDouble()
-        var bestScore = Float.NEGATIVE_INFINITY
-        var cand = startCand
-        while (cand <= endCand) {
-            var cross = 0f
-            var energyCand = 1e-6f
-            var j = 0
-            while (j < compareLen) {
-                val a = ringBuf[((otherBase - j) and MASK.toLong()).toInt()]
-                val b = ringBuf[((cand - j) and MASK.toLong()).toInt()]
-                cross += a * b
-                energyCand += b * b
-                j += corrStride
-            }
-            val score = cross / sqrt(energyCand)
-            if (score > bestScore) {
-                bestScore = score
-                bestPos = cand.toDouble()
-            }
-            cand += corrStride
+    private fun analyzePitchYin(now: Long) {
+        // Kiểm tra năng lượng tránh nhận nhầm tiếng ồn nền thành giọng nói
+        var energy = 0f
+        var k = 0
+        while (k < yinWin) {
+            val s = lpBuf[((now - k) and MASK_L).toInt()]
+            energy += s * s
+            k += yinStride
         }
-        return (bestPos + (otherPos - floor(otherPos))).coerceIn(safeMin, safeMax)
+        val rms = energy / (yinWin / yinStride + 1)
+        if (rms < 2e-5f) {
+            voicing *= 0.6f
+            return
+        }
+
+        val yMin = (minLag / yinStride).coerceAtLeast(2)
+        val yMax = (maxLag / yinStride).coerceAtMost(yinDiff.size - 2)
+        var runningSum = 0f
+        yinCmnd[0] = 1f
+
+        for (t in 1..yMax) {
+            val lag = t * yinStride
+            var sum = 0f
+            var j = 0
+            while (j < yinWin) {
+                val a = lpBuf[((now - j) and MASK_L).toInt()]
+                val b = lpBuf[((now - j - lag) and MASK_L).toInt()]
+                val d = a - b
+                sum += d * d
+                j += yinStride
+            }
+            yinDiff[t] = sum
+            runningSum += sum
+            yinCmnd[t] = if (runningSum > 1e-9f) sum * t / runningSum else 1f
+        }
+
+        var bestT = yMin
+        var minVal = yinCmnd[yMin]
+        for (t in yMin..yMax) {
+            if (yinCmnd[t] < minVal) {
+                minVal = yinCmnd[t]
+                bestT = t
+            }
+        }
+        // Ưu tiên cực tiểu đầu tiên dưới ngưỡng 0.22 để không nhảy quãng tám
+        for (t in (yMin + 1) until yMax) {
+            if (yinCmnd[t] < 0.22f && yinCmnd[t] <= yinCmnd[t - 1] && yinCmnd[t] <= yinCmnd[t + 1]) {
+                bestT = t
+                minVal = yinCmnd[t]
+                break
+            }
+        }
+
+        val refinedT = if (bestT in (yMin + 1) until yMax) {
+            val s0 = yinCmnd[bestT - 1]
+            val s1 = yinCmnd[bestT]
+            val s2 = yinCmnd[bestT + 1]
+            val denom = s0 - 2f * s1 + s2
+            if (abs(denom) > 1e-7f) bestT + 0.5 * (s0 - s2) / denom else bestT.toDouble()
+        } else {
+            bestT.toDouble()
+        }
+
+        val estPeriod = (refinedT * yinStride).coerceIn(minLag.toDouble(), maxLag.toDouble())
+        val vNow = (1.0f - minVal).coerceIn(0f, 1f)
+        voicing = voicing * 0.55f + vNow * 0.45f
+        if (vNow > 0.45f) {
+            period = if (abs(estPeriod - period) < period * 0.30) {
+                period * 0.65 + estPeriod * 0.35
+            } else {
+                estPeriod
+            }
+        }
+    }
+
+    private fun synthesizeGrain(centerIn: Long, outCenterD: Double, pRatio: Float, fRatio: Float) {
+        val peakPos: Long
+        val beta: Double
+        val wHalf: Int
+
+        if (voicing > 0.42f) {
+            // Khóa pha vào đỉnh xung thanh môn giúp giọng liền mạch, không bị rè AI
+            val halfP = (period * 0.52).toInt().coerceIn(16, maxLag)
+            var bestOff = 0
+            var bestVal = Float.NEGATIVE_INFINITY
+            var off = -halfP
+            while (off <= halfP) {
+                val v = lpBuf[((centerIn + off) and MASK_L).toInt()]
+                if (v > bestVal) { bestVal = v; bestOff = off }
+                off++
+            }
+            peakPos = centerIn + bestOff
+            beta = fRatio.toDouble()
+            // Khung cửa sổ khớp đúng 1 chu kỳ thanh môn sau khi co giãn Formant
+            wHalf = (period / beta).roundToInt().coerceIn(24, maxLag)
+        } else {
+            // Phụ âm gió (s, x, th, ch) không nhân bản cao độ -> sạch hoàn toàn tiếng kim loại
+            peakPos = centerIn
+            beta = 1.0 + (fRatio - 1.0) * 0.35
+            wHalf = (sampleRate * 0.008).toInt().coerceIn(32, 420)
+        }
+
+        val outCenter = outCenterD.roundToInt().toLong()
+        val invW = PI / max(1, wHalf)
+        for (k in -wHalf..wHalf) {
+            val win = (0.5 * (1.0 + cos(k * invW))).toFloat()
+            val s = readCubic(peakPos.toDouble() + k * beta)
+            val oi = ((outCenter + k) and MASK_L).toInt()
+            outBuf[oi] += s * win
+            normBuf[oi] += win
+        }
     }
 
     private fun readCubic(pos: Double): Float {
         val i0 = floor(pos).toLong()
         val f = (pos - i0).toFloat()
-        val sM1 = ringBuf[((i0 - 1) and MASK.toLong()).toInt()]
-        val s0 = ringBuf[(i0 and MASK.toLong()).toInt()]
-        val s1 = ringBuf[((i0 + 1) and MASK.toLong()).toInt()]
-        val s2 = ringBuf[((i0 + 2) and MASK.toLong()).toInt()]
+        val sM1 = inBuf[((i0 - 1) and MASK_L).toInt()]
+        val s0 = inBuf[(i0 and MASK_L).toInt()]
+        val s1 = inBuf[((i0 + 1) and MASK_L).toInt()]
+        val s2 = inBuf[((i0 + 2) and MASK_L).toInt()]
         val c1 = 0.5f * (s1 - sM1)
         val c2 = sM1 - 2.5f * s0 + 2.0f * s1 - 0.5f * s2
         val c3 = 0.5f * (s2 - sM1) + 1.5f * (s0 - s1)
         return ((c3 * f + c2) * f + c1) * f + s0
+    }
+
+    private fun nextWhiteNoise(): Float {
+        var x = rngState
+        x = x xor (x shl 13)
+        x = x xor (x ushr 17)
+        x = x xor (x shl 5)
+        rngState = x
+        return (x and 0xFFFF) / 32768f - 1f
     }
 
     private fun fastTanh(x: Float): Float {
@@ -278,6 +422,13 @@ class BiquadFilter {
         val w0 = 2.0 * PI * freq.coerceIn(200f, fs * 0.45f) / fs
         val cosW = cos(w0); val alpha = sin(w0) / (2.0 * q); val a0 = 1.0 + alpha
         b0 = ((1.0 - cosW) * 0.5 / a0).toFloat(); b1 = ((1.0 - cosW) / a0).toFloat(); b2 = ((1.0 - cosW) * 0.5 / a0).toFloat()
+        a1 = (-2.0 * cosW / a0).toFloat(); a2 = ((1.0 - alpha) / a0).toFloat()
+    }
+
+    fun setBandPass(fs: Float, freq: Float, q: Float = 1.2f) {
+        val w0 = 2.0 * PI * freq.coerceIn(200f, fs * 0.44f) / fs
+        val cosW = cos(w0); val alpha = sin(w0) / (2.0 * q); val a0 = 1.0 + alpha
+        b0 = (alpha / a0).toFloat(); b1 = 0f; b2 = (-alpha / a0).toFloat()
         a1 = (-2.0 * cosW / a0).toFloat(); a2 = ((1.0 - alpha) / a0).toFloat()
     }
 

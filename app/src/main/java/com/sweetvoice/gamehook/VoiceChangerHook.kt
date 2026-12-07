@@ -97,9 +97,9 @@ class VoiceChangerHook : IXposedHookLoadPackage {
         val p = prefs ?: return
         p.reload()
         isEnabled = p.getBoolean(MainActivity.KEY_ENABLED, true)
-        dspEngine.pitchRatio = p.getFloat(MainActivity.KEY_PITCH, 1.24f)
-        dspEngine.clarity = p.getFloat(MainActivity.KEY_CLARITY, 0.45f)
-        dspEngine.sweetness = p.getFloat(MainActivity.KEY_SWEET, 0.50f)
-        dspEngine.smoothness = p.getFloat(MainActivity.KEY_SMOOTH, 0.65f)
+        dspEngine.pitchRatio = p.getFloat(MainActivity.KEY_PITCH, 1.68f)
+        dspEngine.formantRatio = p.getFloat(MainActivity.KEY_FORMANT, 1.19f)
+        dspEngine.breathiness = p.getFloat(MainActivity.KEY_BREATH, 0.32f)
+        dspEngine.softness = p.getFloat(MainActivity.KEY_SOFT, 0.55f)
     }
 }

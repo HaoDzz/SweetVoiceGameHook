@@ -29,11 +29,11 @@ class MainActivity : AppCompatActivity() {
     companion object {
         const val PREFS_NAME = "sweetvoice_prefs"
         const val KEY_ENABLED = "enabled"
-        const val KEY_PITCH = "pitch_ratio"
-        const val KEY_CLARITY = "highpass_strength"
-        const val KEY_SWEET = "brightness_gain"
-        const val KEY_SMOOTH = "smoothness"
-        const val KEY_PRESET = "preset_id"
+        const val KEY_PITCH = "v3_pitch"
+        const val KEY_FORMANT = "v3_formant"
+        const val KEY_BREATH = "v3_breath"
+        const val KEY_SOFT = "v3_soft"
+        const val KEY_PRESET = "v3_preset"
         private const val REQ_AUDIO_PERM = 1001
     }
 
@@ -45,18 +45,18 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnRecordTest: AppCompatButton
     private lateinit var btnPlayTest: AppCompatButton
     private lateinit var tvTestHint: TextView
-    private lateinit var btnPresetNatural: AppCompatButton
-    private lateinit var btnPresetSweet: AppCompatButton
-    private lateinit var btnPresetCute: AppCompatButton
+    private lateinit var btnPresetV1: AppCompatButton
+    private lateinit var btnPresetV2: AppCompatButton
+    private lateinit var btnPresetV3: AppCompatButton
     private lateinit var btnPresetOriginal: AppCompatButton
     private lateinit var tvPitchVal: TextView
-    private lateinit var tvClarityVal: TextView
-    private lateinit var tvSweetVal: TextView
-    private lateinit var tvSmoothVal: TextView
+    private lateinit var tvFormantVal: TextView
+    private lateinit var tvBreathVal: TextView
+    private lateinit var tvSoftVal: TextView
     private lateinit var seekPitch: SeekBar
-    private lateinit var seekClarity: SeekBar
-    private lateinit var seekSweet: SeekBar
-    private lateinit var seekSmooth: SeekBar
+    private lateinit var seekFormant: SeekBar
+    private lateinit var seekBreath: SeekBar
+    private lateinit var seekSoft: SeekBar
 
     @Volatile private var isRecording = false
     @Volatile private var isPlaying = false
@@ -97,26 +97,26 @@ class MainActivity : AppCompatActivity() {
         btnRecordTest = findViewById(R.id.btnRecordTest)
         btnPlayTest = findViewById(R.id.btnPlayTest)
         tvTestHint = findViewById(R.id.tvTestHint)
-        btnPresetNatural = findViewById(R.id.btnPresetNatural)
-        btnPresetSweet = findViewById(R.id.btnPresetSweet)
-        btnPresetCute = findViewById(R.id.btnPresetCute)
+        btnPresetV1 = findViewById(R.id.btnPresetV1)
+        btnPresetV2 = findViewById(R.id.btnPresetV2)
+        btnPresetV3 = findViewById(R.id.btnPresetV3)
         btnPresetOriginal = findViewById(R.id.btnPresetOriginal)
         tvPitchVal = findViewById(R.id.tvPitchVal)
-        tvClarityVal = findViewById(R.id.tvClarityVal)
-        tvSweetVal = findViewById(R.id.tvSweetVal)
-        tvSmoothVal = findViewById(R.id.tvSmoothVal)
+        tvFormantVal = findViewById(R.id.tvFormantVal)
+        tvBreathVal = findViewById(R.id.tvBreathVal)
+        tvSoftVal = findViewById(R.id.tvSoftVal)
         seekPitch = findViewById(R.id.seekPitch)
-        seekClarity = findViewById(R.id.seekClarity)
-        seekSweet = findViewById(R.id.seekSweet)
-        seekSmooth = findViewById(R.id.seekSmooth)
+        seekFormant = findViewById(R.id.seekFormant)
+        seekBreath = findViewById(R.id.seekBreath)
+        seekSoft = findViewById(R.id.seekSoft)
     }
 
     private fun loadSavedSettings() {
         switchEnable.isChecked = prefs.getBoolean(KEY_ENABLED, true)
-        seekPitch.progress = ((prefs.getFloat(KEY_PITCH, 1.24f) - 1.0f) * 100f).toInt().coerceIn(0, 50)
-        seekClarity.progress = (prefs.getFloat(KEY_CLARITY, 0.45f) * 100f).toInt().coerceIn(0, 100)
-        seekSweet.progress = (prefs.getFloat(KEY_SWEET, 0.50f) * 100f).toInt().coerceIn(0, 100)
-        seekSmooth.progress = (prefs.getFloat(KEY_SMOOTH, 0.65f) * 100f).toInt().coerceIn(0, 100)
+        seekPitch.progress = ((prefs.getFloat(KEY_PITCH, 1.68f) - 1.0f) * 100f).toInt().coerceIn(0, 110)
+        seekFormant.progress = ((prefs.getFloat(KEY_FORMANT, 1.19f) - 1.0f) * 100f).toInt().coerceIn(0, 45)
+        seekBreath.progress = (prefs.getFloat(KEY_BREATH, 0.32f) * 100f).toInt().coerceIn(0, 100)
+        seekSoft.progress = (prefs.getFloat(KEY_SOFT, 0.55f) * 100f).toInt().coerceIn(0, 100)
         updateLabels()
         highlightPreset(prefs.getInt(KEY_PRESET, 1))
     }
@@ -136,13 +136,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         seekPitch.setOnSeekBarChangeListener(seekListener)
-        seekClarity.setOnSeekBarChangeListener(seekListener)
-        seekSweet.setOnSeekBarChangeListener(seekListener)
-        seekSmooth.setOnSeekBarChangeListener(seekListener)
+        seekFormant.setOnSeekBarChangeListener(seekListener)
+        seekBreath.setOnSeekBarChangeListener(seekListener)
+        seekSoft.setOnSeekBarChangeListener(seekListener)
 
-        btnPresetNatural.setOnClickListener { applyPreset(1, 24, 45, 50, 65) }
-        btnPresetSweet.setOnClickListener { applyPreset(2, 30, 55, 60, 70) }
-        btnPresetCute.setOnClickListener { applyPreset(3, 36, 62, 65, 75) }
+        // 3 Preset cân chỉnh theo đúng âm sắc 3 video mẫu
+        btnPresetV1.setOnClickListener { applyPreset(1, 68, 19, 32, 55) }
+        btnPresetV2.setOnClickListener { applyPreset(2, 60, 16, 68, 78) }
+        btnPresetV3.setOnClickListener { applyPreset(3, 80, 23, 48, 65) }
         btnPresetOriginal.setOnClickListener { applyPreset(4, 0, 0, 0, 0) }
 
         btnRecordTest.setOnClickListener {
@@ -153,18 +154,18 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun applyPreset(id: Int, pitch: Int, clarity: Int, sweet: Int, smooth: Int) {
+    private fun applyPreset(id: Int, pitch: Int, formant: Int, breath: Int, soft: Int) {
         seekPitch.progress = pitch
-        seekClarity.progress = clarity
-        seekSweet.progress = sweet
-        seekSmooth.progress = smooth
+        seekFormant.progress = formant
+        seekBreath.progress = breath
+        seekSoft.progress = soft
         updateLabels()
         highlightPreset(id)
         saveSliders(id)
     }
 
     private fun highlightPreset(activeId: Int) {
-        val map = listOf(1 to btnPresetNatural, 2 to btnPresetSweet, 3 to btnPresetCute, 4 to btnPresetOriginal)
+        val map = listOf(1 to btnPresetV1, 2 to btnPresetV2, 3 to btnPresetV3, 4 to btnPresetOriginal)
         for ((id, btn) in map) {
             if (id == activeId) {
                 btn.setBackgroundResource(R.drawable.bg_preset_active)
@@ -178,17 +179,17 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateLabels() {
         tvPitchVal.text = String.format(Locale.US, "%.2fx", 1.0f + seekPitch.progress / 100f)
-        tvClarityVal.text = "${seekClarity.progress}%"
-        tvSweetVal.text = "${seekSweet.progress}%"
-        tvSmoothVal.text = "${seekSmooth.progress}%"
+        tvFormantVal.text = String.format(Locale.US, "%.2fx", 1.0f + seekFormant.progress / 100f)
+        tvBreathVal.text = "${seekBreath.progress}%"
+        tvSoftVal.text = "${seekSoft.progress}%"
     }
 
     private fun saveSliders(presetId: Int) {
         prefs.edit()
             .putFloat(KEY_PITCH, 1.0f + seekPitch.progress / 100f)
-            .putFloat(KEY_CLARITY, seekClarity.progress / 100f)
-            .putFloat(KEY_SWEET, seekSweet.progress / 100f)
-            .putFloat(KEY_SMOOTH, seekSmooth.progress / 100f)
+            .putFloat(KEY_FORMANT, 1.0f + seekFormant.progress / 100f)
+            .putFloat(KEY_BREATH, seekBreath.progress / 100f)
+            .putFloat(KEY_SOFT, seekSoft.progress / 100f)
             .putInt(KEY_PRESET, presetId)
             .apply()
     }
@@ -216,7 +217,7 @@ class MainActivity : AppCompatActivity() {
         isRecording = true
         btnRecordTest.setBackgroundResource(R.drawable.bg_btn_recording)
         btnRecordTest.text = "Dừng thu"
-        tvTestHint.text = "Đang thu âm... Hãy nói tự nhiên 3–5 giây rồi bấm Dừng thu."
+        tvTestHint.text = "Đang thu... Hãy nói nhẹ hơi 3–5 giây rồi bấm Dừng thu."
 
         Thread {
             val sr = 44100
@@ -263,7 +264,7 @@ class MainActivity : AppCompatActivity() {
                     btnRecordTest.text = "Thu lại câu khác"
                     btnPlayTest.isEnabled = true
                     btnPlayTest.alpha = 1.0f
-                    tvTestHint.text = "Đã thu xong! Đang phát giọng nữ đã đổi..."
+                    tvTestHint.text = "Đã thu xong! Đang phát thử giọng nữ v3.0..."
                     playProcessedSample()
                 }
             } else {
@@ -282,9 +283,9 @@ class MainActivity : AppCompatActivity() {
         btnPlayTest.text = "Đang phát..."
 
         val pitch = 1.0f + seekPitch.progress / 100f
-        val clarity = seekClarity.progress / 100f
-        val sweet = seekSweet.progress / 100f
-        val smooth = seekSmooth.progress / 100f
+        val formant = 1.0f + seekFormant.progress / 100f
+        val breath = seekBreath.progress / 100f
+        val soft = seekSoft.progress / 100f
         val enabled = switchEnable.isChecked
 
         Thread {
@@ -292,9 +293,9 @@ class MainActivity : AppCompatActivity() {
             if (enabled) {
                 previewEngine.configure(recordedSampleRate, 1)
                 previewEngine.pitchRatio = pitch
-                previewEngine.clarity = clarity
-                previewEngine.sweetness = sweet
-                previewEngine.smoothness = smooth
+                previewEngine.formantRatio = formant
+                previewEngine.breathiness = breath
+                previewEngine.softness = soft
                 previewEngine.reset()
                 previewEngine.processShorts(processed, 0, processed.size)
             }
@@ -322,7 +323,7 @@ class MainActivity : AppCompatActivity() {
                 isPlaying = false
                 runOnUiThread {
                     btnPlayTest.text = "Nghe lại"
-                    tvTestHint.text = "Kéo thanh trượt rồi bấm Nghe lại để so sánh mà không cần thu lại."
+                    tvTestHint.text = "Đổi Preset (V1/V2/V3) hoặc kéo thanh trượt rồi bấm Nghe lại để so sánh."
                 }
             }
         }.start()
