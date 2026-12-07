@@ -12,7 +12,10 @@ import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
@@ -31,6 +34,10 @@ class MainActivity : AppCompatActivity() {
     companion object {
         const val PREFS_NAME = "sweetvoice_prefs"
         const val KEY_ENABLED = "enabled"
+        const val KEY_AI_ENABLED = "v5_ai_enabled"
+        const val KEY_AI_URL = "v5_ai_url"
+        const val KEY_AI_PROFILE = "v5_ai_profile"
+        const val KEY_AI_SEMITONES = "v5_ai_semitones"
         const val KEY_PITCH = "v4_pitch"
         const val KEY_FORMANT = "v4_formant"
         const val KEY_WARMTH = "v4_warmth"
@@ -46,6 +53,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvStatus: TextView
     private lateinit var tvPowerSub: TextView
     private lateinit var switchEnable: SwitchCompat
+    private lateinit var switchAiMode: SwitchCompat
+    private lateinit var etServerUrl: EditText
+    private lateinit var btnTestPing: AppCompatButton
+    private lateinit var tvPingStatus: TextView
+
     private lateinit var visualizerView: VoiceVisualizerView
     private lateinit var tvBaseHz: TextView
     private lateinit var tvTargetHz: TextView
@@ -79,10 +91,12 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var isRecording = false
     @Volatile private var isPlaying = false
     @Volatile private var isLiveMonitoring = false
-    private var pendingAction = 0 // 1=record, 2=live
+    private var pendingAction = 0
     private var recordedPcm: ShortArray? = null
     private var detectedBaseHz = 0f
     private var currentPresetId = 1
+    private var currentAiProfile = "v4"
+    private var currentAiSemitones = 9
     private val previewEngine = VoiceDspEngine()
 
     @SuppressLint("WorldReadableFiles")
@@ -116,6 +130,11 @@ class MainActivity : AppCompatActivity() {
         tvStatus = findViewById(R.id.tvStatus)
         tvPowerSub = findViewById(R.id.tvPowerSub)
         switchEnable = findViewById(R.id.switchEnable)
+        switchAiMode = findViewById(R.id.switchAiMode)
+        etServerUrl = findViewById(R.id.etServerUrl)
+        btnTestPing = findViewById(R.id.btnTestPing)
+        tvPingStatus = findViewById(R.id.tvPingStatus)
+
         visualizerView = findViewById(R.id.visualizerView)
         tvBaseHz = findViewById(R.id.tvBaseHz)
         tvTargetHz = findViewById(R.id.tvTargetHz)
@@ -151,10 +170,18 @@ class MainActivity : AppCompatActivity() {
         val en = prefs.getBoolean(KEY_ENABLED, true)
         switchEnable.isChecked = en
         updatePowerText(en)
-        seekPitch.progress = ((prefs.getFloat(KEY_PITCH, 1.62f) - 1.0f) * 100f).toInt().coerceIn(0, 120)
-        seekFormant.progress = ((prefs.getFloat(KEY_FORMANT, 1.18f) - 1.0f) * 100f).toInt().coerceIn(0, 40)
-        seekWarmth.progress = (prefs.getFloat(KEY_WARMTH, 0.68f) * 100f).toInt().coerceIn(0, 100)
-        seekBreath.progress = (prefs.getFloat(KEY_BREATH, 0.22f) * 100f).toInt().coerceIn(0, 100)
+
+        val aiEn = prefs.getBoolean(KEY_AI_ENABLED, false)
+        switchAiMode.isChecked = aiEn
+        etServerUrl.setText(prefs.getString(KEY_AI_URL, "") ?: "")
+        currentAiProfile = prefs.getString(KEY_AI_PROFILE, "v4") ?: "v4"
+        currentAiSemitones = prefs.getInt(KEY_AI_SEMITONES, 9)
+        updateAiStatusHint(aiEn)
+
+        seekPitch.progress = ((prefs.getFloat(KEY_PITCH, 1.72f) - 1.0f) * 100f).toInt().coerceIn(0, 120)
+        seekFormant.progress = ((prefs.getFloat(KEY_FORMANT, 1.19f) - 1.0f) * 100f).toInt().coerceIn(0, 40)
+        seekWarmth.progress = (prefs.getFloat(KEY_WARMTH, 0.66f) * 100f).toInt().coerceIn(0, 100)
+        seekBreath.progress = (prefs.getFloat(KEY_BREATH, 0.28f) * 100f).toInt().coerceIn(0, 100)
         seekSilk.progress = (prefs.getFloat(KEY_SILK, 0.72f) * 100f).toInt().coerceIn(0, 100)
         currentPresetId = prefs.getInt(KEY_PRESET, 1)
         updateLabels()
@@ -162,7 +189,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updatePowerText(en: Boolean) {
-        tvPowerSub.text = if (en) "Đang bật • Tự đổi ngay khi mở mic trong trận" else "Đang tắt • Game sẽ thu giọng thật của bạn"
+        tvPowerSub.text = if (en) "Đang bật • Tự đổi ngay khi mở mic" else "Đang tắt • Game thu giọng thật"
+    }
+
+    private fun updateAiStatusHint(aiEn: Boolean) {
+        if (aiEn) {
+            tvPingStatus.text = "Đang bật AI Server • Bấm Test Ping để kiểm tra"
+            tvPingStatus.setTextColor(Color.parseColor("#34D399"))
+        } else {
+            tvPingStatus.text = "Chưa bật AI • Đang chạy bộ xử lý cục bộ"
+            tvPingStatus.setTextColor(Color.parseColor("#A49EC7"))
+        }
     }
 
     private fun setupListeners() {
@@ -171,14 +208,40 @@ class MainActivity : AppCompatActivity() {
             updatePowerText(isChecked)
         }
 
+        switchAiMode.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit()
+                .putBoolean(KEY_AI_ENABLED, isChecked)
+                .putString(KEY_AI_URL, etServerUrl.text.toString().trim())
+                .apply()
+            updateAiStatusHint(isChecked)
+        }
+
+        etServerUrl.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                prefs.edit().putString(KEY_AI_URL, s?.toString()?.trim() ?: "").apply()
+            }
+        })
+
+        btnTestPing.setOnClickListener {
+            val url = etServerUrl.text.toString().trim()
+            prefs.edit().putString(KEY_AI_URL, url).apply()
+            tvPingStatus.text = "Đang kiểm tra kết nối Server AI..."
+            tvPingStatus.setTextColor(Color.parseColor("#FBBF24"))
+            Thread {
+                val (ok, msg) = AiBridgeClient.pingServer(url)
+                runOnUiThread {
+                    tvPingStatus.text = msg
+                    tvPingStatus.setTextColor(Color.parseColor(if (ok) "#34D399" else "#FB7185"))
+                }
+            }.start()
+        }
+
         val seekListener = object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 updateLabels()
-                if (fromUser) {
-                    currentPresetId = 0
-                    highlightPreset(0)
-                    saveSliders(0)
-                }
+                if (fromUser) { currentPresetId = 0; highlightPreset(0); saveSliders(0) }
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
@@ -190,44 +253,34 @@ class MainActivity : AppCompatActivity() {
         seekBreath.setOnSeekBarChangeListener(seekListener)
         seekSilk.setOnSeekBarChangeListener(seekListener)
 
-        cardPresetV1.setOnClickListener { applyPreset(1, 62, 18, 68, 22, 72) }
-        cardPresetV2.setOnClickListener { applyPreset(2, 68, 17, 48, 65, 78) }
-        cardPresetV3.setOnClickListener { applyPreset(3, 88, 24, 62, 45, 65) }
-        cardPresetRaw.setOnClickListener { applyPreset(4, 0, 0, 0, 0, 0) }
+        // 3 giọng mục tiêu khớp đúng Giọng 4, Giọng 2, Giọng 3
+        cardPresetV1.setOnClickListener { applyPreset(1, "v4", 9, 72, 19, 66, 28, 72) }
+        cardPresetV2.setOnClickListener { applyPreset(2, "v2", 8, 58, 15, 62, 58, 82) }
+        cardPresetV3.setOnClickListener { applyPreset(3, "v3", 11, 92, 24, 74, 42, 68) }
+        cardPresetRaw.setOnClickListener { applyPreset(4, "raw", 0, 0, 0, 0, 0, 0) }
 
         btnAutoCalibrate.setOnClickListener { autoCalibrateToUser() }
-
         btnRecordTest.setOnClickListener {
-            if (isRecording) {
-                isRecording = false
-            } else {
-                isLiveMonitoring = false
-                isPlaying = false
-                requestAudioThen(1)
-            }
+            if (isRecording) isRecording = false else { isLiveMonitoring = false; isPlaying = false; requestAudioThen(1) }
         }
-
         btnLiveMonitor.setOnClickListener {
-            if (isLiveMonitoring) {
-                isLiveMonitoring = false
-            } else {
-                isRecording = false
-                isPlaying = false
-                requestAudioThen(2)
-            }
+            if (isLiveMonitoring) isLiveMonitoring = false else { isRecording = false; isPlaying = false; requestAudioThen(2) }
         }
-
         btnPlayFemale.setOnClickListener {
             if (isPlaying) isPlaying = false else playSample(applyEffect = true)
         }
-
         btnPlayRaw.setOnClickListener {
             if (isPlaying) isPlaying = false else playSample(applyEffect = false)
         }
     }
 
-    private fun applyPreset(id: Int, pitch: Int, formant: Int, warmth: Int, breath: Int, silk: Int) {
+    private fun applyPreset(
+        id: Int, aiProf: String, semi: Int,
+        pitch: Int, formant: Int, warmth: Int, breath: Int, silk: Int
+    ) {
         currentPresetId = id
+        currentAiProfile = aiProf
+        currentAiSemitones = semi
         seekPitch.progress = pitch
         seekFormant.progress = formant
         seekWarmth.progress = warmth
@@ -240,22 +293,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun autoCalibrateToUser() {
         if (detectedBaseHz < 70f) return
-        val targetHz = when (currentPresetId) {
-            2 -> 222f
-            3 -> 248f
-            else -> 232f
-        }
-        val idealRatio = (targetHz / detectedBaseHz).coerceIn(1.30f, 2.18f)
-        val idealFormant = when {
-            detectedBaseHz < 112f -> 1.24f
-            detectedBaseHz < 130f -> 1.18f
-            else -> 1.17f
-        }
-        seekPitch.progress = ((idealRatio - 1.0f) * 100f).roundToInt().coerceIn(0, 120)
-        seekFormant.progress = ((idealFormant - 1.0f) * 100f).roundToInt().coerceIn(0, 40)
+        val targetHz = when (currentPresetId) { 2 -> 215f; 3 -> 260f; else -> 230f }
+        val ratio = (targetHz / detectedBaseHz).coerceIn(1.30f, 2.18f)
+        val fm = when { detectedBaseHz < 115f -> 1.22f; detectedBaseHz < 132f -> 1.19f; else -> 1.16f }
+        seekPitch.progress = ((ratio - 1.0f) * 100f).roundToInt().coerceIn(0, 120)
+        seekFormant.progress = ((fm - 1.0f) * 100f).roundToInt().coerceIn(0, 40)
         updateLabels()
         saveSliders(currentPresetId)
-        tvTestHint.text = "Đã căn chuẩn theo giọng gốc ${detectedBaseHz.roundToInt()} Hz của bạn! Đang phát lại..."
+        tvTestHint.text = "Đã căn chuẩn theo giọng gốc ${detectedBaseHz.roundToInt()} Hz! Đang phát lại..."
         playSample(applyEffect = true)
     }
 
@@ -267,13 +312,8 @@ class MainActivity : AppCompatActivity() {
             Triple(4, cardPresetRaw, tvPresetRawTitle)
         )
         for ((id, card, title) in list) {
-            if (id == activeId) {
-                card.setBackgroundResource(R.drawable.bg_preset_active)
-                title.setTextColor(Color.WHITE)
-            } else {
-                card.setBackgroundResource(R.drawable.bg_preset_idle)
-                title.setTextColor(Color.parseColor("#D8D2F5"))
-            }
+            card.setBackgroundResource(if (id == activeId) R.drawable.bg_preset_active else R.drawable.bg_preset_idle)
+            title.setTextColor(if (id == activeId) Color.WHITE else Color.parseColor("#D8D2F5"))
         }
     }
 
@@ -288,16 +328,13 @@ class MainActivity : AppCompatActivity() {
 
         val base = if (detectedBaseHz > 70f) detectedBaseHz else 130f
         val estOut = (base * p).roundToInt()
-        val tag = when {
-            estOut < 195 -> "Hơi trầm"
-            estOut <= 260 -> "Chuẩn nữ tự nhiên"
-            else -> "Hơi cao/dễ thương"
-        }
-        tvTargetHz.text = "Sau đổi: ~$estOut Hz ($tag)"
+        tvTargetHz.text = "Sau đổi: ~$estOut Hz • AI: ${currentAiProfile.uppercase(Locale.US)} (+$currentAiSemitones)"
     }
 
     private fun saveSliders(presetId: Int) {
         prefs.edit()
+            .putString(KEY_AI_PROFILE, currentAiProfile)
+            .putInt(KEY_AI_SEMITONES, currentAiSemitones)
             .putFloat(KEY_PITCH, 1.0f + seekPitch.progress / 100f)
             .putFloat(KEY_FORMANT, 1.0f + seekFormant.progress / 100f)
             .putFloat(KEY_WARMTH, seekWarmth.progress / 100f)
@@ -321,7 +358,7 @@ class MainActivity : AppCompatActivity() {
         if (requestCode == REQ_AUDIO_PERM && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             if (pendingAction == 1) startRecording() else if (pendingAction == 2) startLiveMonitor()
         } else {
-            Toast.makeText(this, "Cần cấp quyền Micro để thử giọng", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Cần quyền Micro để thử giọng", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -336,7 +373,7 @@ class MainActivity : AppCompatActivity() {
         isRecording = true
         btnRecordTest.setBackgroundResource(R.drawable.bg_btn_recording)
         btnRecordTest.text = "Dừng thu"
-        tvTestHint.text = "Đang thu âm... Hãy nói tự nhiên 3–5 giây rồi bấm Dừng thu."
+        tvTestHint.text = "Đang thu... Hãy nói 3–5 giây rồi bấm Dừng thu."
 
         Thread {
             val sr = 44100
@@ -390,11 +427,8 @@ class MainActivity : AppCompatActivity() {
                     if (baseHz > 70f) {
                         tvBaseHz.text = "Giọng gốc đo được: ${baseHz.roundToInt()} Hz"
                         btnAutoCalibrate.isEnabled = true; btnAutoCalibrate.alpha = 1f
-                    } else {
-                        tvBaseHz.text = "Giọng gốc: Nói rõ hơn để đo Hz chính xác"
                     }
                     updateLabels()
-                    tvTestHint.text = "Đã thu xong! Bấm Căn tự động hoặc nghe so sánh Giọng nữ / Giọng gốc."
                     playSample(applyEffect = true)
                 }
             } else {
@@ -412,8 +446,12 @@ class MainActivity : AppCompatActivity() {
         isPlaying = true
         val targetBtn = if (applyEffect) btnPlayFemale else btnPlayRaw
         val origLabel = if (applyEffect) "Nghe nữ" else "Nghe gốc"
-        targetBtn.text = "Đang phát..."
+        val useAi = applyEffect && switchAiMode.isChecked && etServerUrl.text.toString().trim().isNotEmpty() && currentAiProfile != "raw"
+        targetBtn.text = if (useAi) "Đang gửi AI..." else "Đang phát..."
 
+        val url = etServerUrl.text.toString().trim()
+        val prof = currentAiProfile
+        val semi = currentAiSemitones
         val p = 1.0f + seekPitch.progress / 100f
         val f = 1.0f + seekFormant.progress / 100f
         val w = seekWarmth.progress / 100f
@@ -422,16 +460,32 @@ class MainActivity : AppCompatActivity() {
         val sr = 44100
 
         Thread {
-            val outData = raw.copyOf()
-            if (applyEffect) {
-                previewEngine.configure(sr, 1)
-                previewEngine.pitchRatio = p
-                previewEngine.formantRatio = f
-                previewEngine.warmth = w
-                previewEngine.breathiness = b
-                previewEngine.silk = s
-                previewEngine.reset()
-                previewEngine.processShorts(outData, 0, outData.size)
+            var outData: ShortArray? = null
+            if (useAi) {
+                outData = AiBridgeClient.convertClipBlocking(raw, sr, url, prof, semi)
+                if (outData == null) {
+                    runOnUiThread {
+                        tvTestHint.text = "Server AI không phản hồi — tự chuyển sang phát cục bộ."
+                    }
+                } else {
+                    runOnUiThread {
+                        targetBtn.text = "Đang phát AI..."
+                        tvTestHint.text = "Đang phát giọng nữ từ Server AI (${prof.uppercase(Locale.US)})!"
+                    }
+                }
+            }
+            if (outData == null) {
+                outData = raw.copyOf()
+                if (applyEffect) {
+                    previewEngine.configure(sr, 1)
+                    previewEngine.pitchRatio = p
+                    previewEngine.formantRatio = f
+                    previewEngine.warmth = w
+                    previewEngine.breathiness = b
+                    previewEngine.silk = s
+                    previewEngine.reset()
+                    previewEngine.processShorts(outData, 0, outData.size)
+                }
             }
 
             val minBuf = AudioTrack.getMinBufferSize(sr, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -469,7 +523,7 @@ class MainActivity : AppCompatActivity() {
         isLiveMonitoring = true
         btnLiveMonitor.setBackgroundResource(R.drawable.bg_btn_recording)
         btnLiveMonitor.text = "Tắt Live"
-        tvTestHint.text = "Đang bật Nghe Live (hãy đeo tai nghe để không bị hú) — kéo thanh trượt để nghe đổi trực tiếp!"
+        tvTestHint.text = "Đang bật Nghe Live (đeo tai nghe để tránh hú)!"
 
         Thread {
             val sr = 44100
@@ -485,8 +539,8 @@ class MainActivity : AppCompatActivity() {
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
 
-            val liveEngine = VoiceDspEngine()
-            liveEngine.configure(sr, 1)
+            val liveDsp = VoiceDspEngine().apply { configure(sr, 1) }
+            val liveAi = AiBridgeClient()
             val buf = ShortArray(512)
             try {
                 if (rec != null && rec.state == AudioRecord.STATE_INITIALIZED) {
@@ -495,12 +549,24 @@ class MainActivity : AppCompatActivity() {
                     while (isLiveMonitoring) {
                         val r = rec.read(buf, 0, buf.size)
                         if (r > 0) {
-                            liveEngine.pitchRatio = 1.0f + seekPitch.progress / 100f
-                            liveEngine.formantRatio = 1.0f + seekFormant.progress / 100f
-                            liveEngine.warmth = seekWarmth.progress / 100f
-                            liveEngine.breathiness = seekBreath.progress / 100f
-                            liveEngine.silk = seekSilk.progress / 100f
-                            if (switchEnable.isChecked) liveEngine.processShorts(buf, 0, r)
+                            if (switchEnable.isChecked && currentAiProfile != "raw") {
+                                val useAi = switchAiMode.isChecked && etServerUrl.text.toString().trim().isNotEmpty()
+                                var handled = false
+                                if (useAi) {
+                                    liveAi.serverUrl = etServerUrl.text.toString().trim()
+                                    liveAi.profileId = currentAiProfile
+                                    liveAi.semitones = currentAiSemitones
+                                    handled = liveAi.processShorts(buf, 0, r, sr, 1)
+                                }
+                                if (!handled) {
+                                    liveDsp.pitchRatio = 1.0f + seekPitch.progress / 100f
+                                    liveDsp.formantRatio = 1.0f + seekFormant.progress / 100f
+                                    liveDsp.warmth = seekWarmth.progress / 100f
+                                    liveDsp.breathiness = seekBreath.progress / 100f
+                                    liveDsp.silk = seekSilk.progress / 100f
+                                    liveDsp.processShorts(buf, 0, r)
+                                }
+                            }
                             track.write(buf, 0, r)
                             visualizerView.updateAmplitude(computeRms(buf, r))
                         }
@@ -510,14 +576,10 @@ class MainActivity : AppCompatActivity() {
                 }
             } catch (_: Exception) {
             } finally {
-                rec?.release()
-                track.release()
-                isLiveMonitoring = false
-                visualizerView.resetIdle()
+                rec?.release(); track.release(); isLiveMonitoring = false; visualizerView.resetIdle()
                 runOnUiThread {
                     btnLiveMonitor.setBackgroundResource(R.drawable.bg_btn_secondary)
-                    btnLiveMonitor.text = "Nghe Live (Tai nghe)"
-                    tvTestHint.text = "Đã tắt Nghe Live. Bạn có thể vào game ngay!"
+                    btnLiveMonitor.text = "Nghe Live"
                 }
             }
         }.start()
