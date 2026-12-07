@@ -151,11 +151,11 @@ class MainActivity : AppCompatActivity() {
         val en = prefs.getBoolean(KEY_ENABLED, true)
         switchEnable.isChecked = en
         updatePowerText(en)
-        seekPitch.progress = ((prefs.getFloat(KEY_PITCH, 1.76f) - 1.0f) * 100f).toInt().coerceIn(0, 120)
-        seekFormant.progress = ((prefs.getFloat(KEY_FORMANT, 1.20f) - 1.0f) * 100f).toInt().coerceIn(0, 40)
-        seekWarmth.progress = (prefs.getFloat(KEY_WARMTH, 0.55f) * 100f).toInt().coerceIn(0, 100)
-        seekBreath.progress = (prefs.getFloat(KEY_BREATH, 0.30f) * 100f).toInt().coerceIn(0, 100)
-        seekSilk.progress = (prefs.getFloat(KEY_SILK, 0.60f) * 100f).toInt().coerceIn(0, 100)
+        seekPitch.progress = ((prefs.getFloat(KEY_PITCH, 1.62f) - 1.0f) * 100f).toInt().coerceIn(0, 120)
+        seekFormant.progress = ((prefs.getFloat(KEY_FORMANT, 1.18f) - 1.0f) * 100f).toInt().coerceIn(0, 40)
+        seekWarmth.progress = (prefs.getFloat(KEY_WARMTH, 0.68f) * 100f).toInt().coerceIn(0, 100)
+        seekBreath.progress = (prefs.getFloat(KEY_BREATH, 0.22f) * 100f).toInt().coerceIn(0, 100)
+        seekSilk.progress = (prefs.getFloat(KEY_SILK, 0.72f) * 100f).toInt().coerceIn(0, 100)
         currentPresetId = prefs.getInt(KEY_PRESET, 1)
         updateLabels()
         highlightPreset(currentPresetId)
@@ -190,7 +190,7 @@ class MainActivity : AppCompatActivity() {
         seekBreath.setOnSeekBarChangeListener(seekListener)
         seekSilk.setOnSeekBarChangeListener(seekListener)
 
-        cardPresetV1.setOnClickListener { applyPreset(1, 76, 20, 55, 30, 60) }
+        cardPresetV1.setOnClickListener { applyPreset(1, 62, 18, 68, 22, 72) }
         cardPresetV2.setOnClickListener { applyPreset(2, 68, 17, 48, 65, 78) }
         cardPresetV3.setOnClickListener { applyPreset(3, 88, 24, 62, 45, 65) }
         cardPresetRaw.setOnClickListener { applyPreset(4, 0, 0, 0, 0, 0) }
@@ -248,7 +248,7 @@ class MainActivity : AppCompatActivity() {
         val idealRatio = (targetHz / detectedBaseHz).coerceIn(1.30f, 2.18f)
         val idealFormant = when {
             detectedBaseHz < 112f -> 1.24f
-            detectedBaseHz < 130f -> 1.20f
+            detectedBaseHz < 130f -> 1.18f
             else -> 1.17f
         }
         seekPitch.progress = ((idealRatio - 1.0f) * 100f).roundToInt().coerceIn(0, 120)

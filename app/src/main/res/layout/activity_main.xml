@@ -301,7 +301,7 @@
                     android:id="@+id/tvPresetV1Title"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Ngọt Miền Nam"
+                    android:text="Chuẩn Giọng Tôi"
                     android:textColor="#FFFFFF"
                     android:textSize="13sp"
                     android:textStyle="bold" />

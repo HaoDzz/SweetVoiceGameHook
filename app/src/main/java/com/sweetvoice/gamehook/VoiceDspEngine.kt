@@ -80,16 +80,16 @@ class VoiceDspEngine {
         }
     }
 
-    @Volatile var pitchRatio: Float = 1.76f
-    @Volatile var formantRatio: Float = 1.20f
-    @Volatile var warmth: Float = 0.55f
-    @Volatile var breathiness: Float = 0.30f
-    @Volatile var silk: Float = 0.60f
+    // Thông số mặc định tinh chỉnh riêng cho giọng nam ~125-135Hz miền Nam
+    @Volatile var pitchRatio: Float = 1.62f
+    @Volatile var formantRatio: Float = 1.18f
+    @Volatile var warmth: Float = 0.68f
+    @Volatile var breathiness: Float = 0.22f
+    @Volatile var silk: Float = 0.72f
 
     private var sampleRate = 44100
     private var channels = 1
 
-    // === Stage 1: Zero-Padded Pre-Emphasized LPC Spectral Envelope Warper ===
     private var stftW = 512
     private var stftH = 128
     private var fftN = 1024
@@ -114,11 +114,14 @@ class VoiceDspEngine {
     private var lpcTmp = FloatArray(40)
     private var logEnv = FloatArray(513)
     private var smoothGain = FloatArray(513) { 1f }
+    private var noisePsd = FloatArray(513)
+    private var noiseInit = false
+    private var minFrameE = 1e9f
+
     private var bitRev = IntArray(1024)
     private var cosTab = FloatArray(512)
     private var sinTab = FloatArray(512)
 
-    // === Stage 2: Pitch-Synchronous Cubic WSOLA ===
     private val wRing = FloatArray(WSOLA_BUF)
     private var wWrite = 0L
     private var posA = 0.0
@@ -129,7 +132,6 @@ class VoiceDspEngine {
     private var compareLen = 200
     private var corrStride = 2
 
-    // === Stage 3: Female Vocal Polish + Consonant Protection ===
     private val hpFilter = BiquadFilter()
     private val chestScoop = BiquadFilter()
     private val femaleBody = BiquadFilter()
@@ -172,6 +174,9 @@ class VoiceDspEngine {
             lpcTmp = FloatArray(lpcOrder + 2)
             logEnv = FloatArray(nBins)
             smoothGain = FloatArray(nBins) { 1f }
+            noisePsd = FloatArray(nBins)
+            noiseInit = false
+            minFrameE = 1e9f
             initFftTables(fftN)
 
             grainLen = (validSr * 0.022f).toInt().coerceIn(320, 1100)
@@ -244,7 +249,8 @@ class VoiceDspEngine {
     @Synchronized
     fun reset() {
         inRing.fill(0f); peRing.fill(0f); outAcc.fill(0f); outQueue.fill(0f)
-        smoothGain.fill(1f); ringIdx = 0; hopCnt = 0; prevIn = 0f
+        smoothGain.fill(1f); noisePsd.fill(0f); noiseInit = false; minFrameE = 1e9f
+        ringIdx = 0; hopCnt = 0; prevIn = 0f
         wRing.fill(0f); wWrite = 0L; posA = 0.0; posB = 0.0; wPhase = 0.0
         speechEnv = 0f; gateGain = 1f; compGain = 1f
         hpFilter.reset(); chestScoop.reset(); femaleBody.reset()
@@ -263,14 +269,15 @@ class VoiceDspEngine {
         lastFilterHash = hash
 
         val fs = sampleRate.toFloat()
-        hpFilter.setHighPass(fs, 110f + warmth * 65f, 0.707f)
-        chestScoop.setPeaking(fs, 235f, 1.0f, -(1.2f + warmth * 4.5f))
-        femaleBody.setPeaking(fs, 560f, 0.85f, 0.8f + warmth * 1.4f)
-        femalePres.setPeaking(fs, 2450f, 0.9f, 1.4f + (formantRatio - 1.0f) * 6.0f)
-        val lpFreq = (8200f - silk * 2400f + breathiness * 500f).coerceIn(4800f, fs * 0.44f)
+        // Cắt sâu hơn vùng vang ngực nam 130-260Hz
+        hpFilter.setHighPass(fs, 125f + warmth * 70f, 0.707f)
+        chestScoop.setPeaking(fs, 225f, 0.95f, -(2.0f + warmth * 5.2f))
+        femaleBody.setPeaking(fs, 540f, 0.85f, 1.0f + warmth * 1.4f)
+        femalePres.setPeaking(fs, 2350f, 0.90f, 1.2f + (formantRatio - 1.0f) * 5.2f)
+        val lpFreq = (7600f - silk * 2400f + breathiness * 450f).coerceIn(4500f, fs * 0.44f)
         silkLp.setLowPass(fs, lpFreq, 0.65f)
-        breathBp.setBandPass(fs, 4400f.coerceAtMost(fs * 0.41f), 1.15f)
-        consonantHp.setHighPass(fs, 4200f.coerceAtMost(fs * 0.42f), 0.707f)
+        breathBp.setBandPass(fs, 4300f.coerceAtMost(fs * 0.41f), 1.15f)
+        consonantHp.setHighPass(fs, 4500f.coerceAtMost(fs * 0.42f), 0.707f)
     }
 
     @Synchronized
@@ -350,19 +357,15 @@ class VoiceDspEngine {
         bAmt: Float,
         sAmt: Float
     ): Float {
-        // Noise Gate mượt để im lặng sạch hoàn toàn
         val absRaw = abs(raw)
         speechEnv = if (absRaw > speechEnv) speechEnv * 0.90f + absRaw * 0.10f else speechEnv * 0.995f + absRaw * 0.005f
-        val gThresh = 0.0025f + sAmt * 0.005f
-        val gTarget = if (speechEnv < gThresh) (speechEnv / gThresh).coerceIn(0.10f, 1f) else 1f
-        gateGain = gateGain * 0.96f + gTarget * 0.04f
+        val gThresh = 0.004f + sAmt * 0.008f
+        val gTarget = if (speechEnv < gThresh) (speechEnv / gThresh).coerceIn(0.06f, 1f) else 1f
+        gateGain = gateGain * 0.95f + gTarget * 0.05f
         val gated = raw * gateGain
 
-        // Giữ lại một phần phụ âm gió sắc nét (s, x, th, ch) trên 4.2kHz để phát âm thật hơn
-        val consonantAir = consonantHp.process(gated)
-
-        // Stage 1: LPC Vocal Tract Pre-Warp
-        val lpcOut = if (doLpc) {
+        // Stage 1: Khử tiếng ồn quạt nền (Wiener STFT) + LPC Vocal Tract
+        val stftOut = if (doLpc || doPitch) {
             val pe = gated - 0.95f * prevIn
             prevIn = gated
             inRing[ringIdx] = gated
@@ -372,15 +375,18 @@ class VoiceDspEngine {
             hopCnt++
             if (hopCnt >= stftH) {
                 hopCnt = 0
-                processLpcFrame(warpRatio)
+                processStftFrame(warpRatio, doLpc)
             }
             outSample
         } else {
             gated
         }
 
+        // Phụ âm gió đã được làm sạch tiếng quạt
+        val consonantAir = consonantHp.process(stftOut)
+
         // Stage 2: Pitch-Synchronous Cubic WSOLA
-        wRing[(wWrite and WSOLA_MASK).toInt()] = lpcOut
+        wRing[(wWrite and WSOLA_MASK).toInt()] = stftOut
         wWrite++
 
         val pitched = if (doPitch && wWrite > maxPeriod + compareLen + 64) {
@@ -403,7 +409,7 @@ class VoiceDspEngine {
             readCubic(posA) * wA + readCubic(posB) * (1.0f - wA)
         } else {
             posA = (wWrite - 32).toDouble(); posB = posA
-            lpcOut
+            stftOut
         }
 
         // Stage 3: Female Vocal Studio Chain
@@ -413,107 +419,126 @@ class VoiceDspEngine {
         y = femalePres.process(y)
         y = silkLp.process(y)
 
-        // Trộn nhẹ phụ âm gió gốc + hơi thở nữ tính (chỉ khi có tiếng nói)
-        y += consonantAir * 0.22f
-        if (bAmt > 0.02f && speechEnv > 0.009f) {
+        y += consonantAir * 0.16f
+        if (bAmt > 0.02f && speechEnv > 0.012f) {
             val noise = breathBp.process(nextWhiteNoise())
-            val bLevel = bAmt * 0.11f * ((speechEnv - 0.009f) * 3.5f).coerceIn(0f, 1f)
+            val bLevel = bAmt * 0.09f * ((speechEnv - 0.012f) * 3.2f).coerceIn(0f, 1f)
             y += noise * bLevel
         }
 
-        // Nén âm mượt giúp giọng đều, dịu và gần mic
         if (sAmt > 0.02f) {
-            val thresh = 0.20f - sAmt * 0.08f
+            val thresh = 0.19f - sAmt * 0.07f
             val targetC = if (speechEnv > thresh) {
-                (1.0f / (speechEnv / thresh).pow(0.42f * sAmt)) * (1.0f + sAmt * 0.18f)
+                (1.0f / (speechEnv / thresh).pow(0.45f * sAmt)) * (1.0f + sAmt * 0.18f)
             } else {
-                1.0f + sAmt * 0.14f
+                1.0f + sAmt * 0.12f
             }
             compGain = compGain * 0.985f + targetC * 0.015f
             y *= compGain
         }
 
-        return fastTanh((y * 1.15f).coerceIn(-2.8f, 2.8f)) * 0.96f
+        return fastTanh((y * 1.12f).coerceIn(-2.8f, 2.8f)) * 0.96f
     }
 
-    private fun processLpcFrame(warpRatio: Float) {
+    private fun processStftFrame(warpRatio: Float, doLpc: Boolean) {
         val w = stftW
         val n = fftN
 
-        // 1. Nạp khung âm thanh gốc + pre-emphasis
+        var frameE = 0f
         for (i in 0 until w) {
             val idx = (ringIdx + i) % w
             val hw = hannWin[i]
-            specRe[i] = inRing[idx] * hw
+            val s = inRing[idx] * hw
+            specRe[i] = s
             specIm[i] = 0f
+            frameE += s * s
             fftRe[i] = peRing[idx] * hw
             fftIm[i] = 0f
         }
+        frameE /= w
         for (i in w until n) {
             specRe[i] = 0f; specIm[i] = 0f; fftRe[i] = 0f; fftIm[i] = 0f
         }
 
-        // 2. Tính tự tương quan tuyến tính qua FFT đệm 2x
-        fft(fftRe, fftIm, false)
-        for (i in 0 until n) {
-            fftRe[i] = fftRe[i] * fftRe[i] + fftIm[i] * fftIm[i]
-            fftIm[i] = 0f
-        }
-        fft(fftRe, fftIm, true)
-
-        val energy = fftRe[0]
-        if (energy > 1e-6f) {
-            for (i in 0..lpcOrder) acBuf[i] = fftRe[i]
-            acBuf[0] *= 1.002f
-            val gainE = levinsonDurbin(acBuf, lpcOrder)
-
-            // 3. Tính đường bao phổ LPC |1 / A(e^jw)|
-            for (i in 0..lpcOrder) { fftRe[i] = lpcA[i]; fftIm[i] = 0f }
-            for (i in (lpcOrder + 1) until n) { fftRe[i] = 0f; fftIm[i] = 0f }
+        // 1. Tính bộ lọc khoang miệng LPC
+        if (doLpc) {
             fft(fftRe, fftIm, false)
-
-            for (k in 0 until nBins) {
-                val magA = sqrt(fftRe[k] * fftRe[k] + fftIm[k] * fftIm[k]) + 1e-5f
-                logEnv[k] = ln(gainE / magA + 1e-6f)
+            for (i in 0 until n) {
+                fftRe[i] = fftRe[i] * fftRe[i] + fftIm[i] * fftIm[i]
+                fftIm[i] = 0f
             }
+            fft(fftRe, fftIm, true)
 
-            // 4. Dịch chuyển đường bao khoang miệng theo warpRatio
-            val lowCut = max(2, (150f * n / sampleRate).toInt())
-            val hiCut = (5600f * n / sampleRate).toInt().coerceAtMost(nBins - 1)
-            for (k in 0 until nBins) {
-                val src = k / warpRatio
-                val i0 = src.toInt()
-                val frac = src - i0
-                val warped = when {
-                    i0 + 1 < nBins -> logEnv[i0] * (1f - frac) + logEnv[i0 + 1] * frac
-                    i0 < nBins -> logEnv[i0]
-                    else -> logEnv[nBins - 1]
+            if (fftRe[0] > 1e-6f) {
+                for (i in 0..lpcOrder) acBuf[i] = fftRe[i]
+                acBuf[0] *= 1.002f
+                val gainE = levinsonDurbin(acBuf, lpcOrder)
+
+                for (i in 0..lpcOrder) { fftRe[i] = lpcA[i]; fftIm[i] = 0f }
+                for (i in (lpcOrder + 1) until n) { fftRe[i] = 0f; fftIm[i] = 0f }
+                fft(fftRe, fftIm, false)
+
+                for (k in 0 until nBins) {
+                    val magA = sqrt(fftRe[k] * fftRe[k] + fftIm[k] * fftIm[k]) + 1e-5f
+                    logEnv[k] = ln(gainE / magA + 1e-6f)
                 }
-                var diff = (warped - logEnv[k]).coerceIn(-2.8f, 2.0f)
-                if (k == 0) diff = 0f
-                else if (k < lowCut) diff *= k.toFloat() / lowCut
-                else if (k > hiCut) {
-                    val fade = 1f - (k - hiCut).toFloat() / max(1, (nBins - hiCut) / 2)
-                    diff *= fade.coerceIn(0f, 1f)
+
+                val lowCut = max(2, (150f * n / sampleRate).toInt())
+                val hiCut = (5600f * n / sampleRate).toInt().coerceAtMost(nBins - 1)
+                for (k in 0 until nBins) {
+                    val src = k / warpRatio
+                    val i0 = src.toInt()
+                    val frac = src - i0
+                    val warped = when {
+                        i0 + 1 < nBins -> logEnv[i0] * (1f - frac) + logEnv[i0 + 1] * frac
+                        i0 < nBins -> logEnv[i0]
+                        else -> logEnv[nBins - 1]
+                    }
+                    var diff = (warped - logEnv[k]).coerceIn(-2.8f, 2.0f)
+                    if (k == 0) diff = 0f
+                    else if (k < lowCut) diff *= k.toFloat() / lowCut
+                    else if (k > hiCut) {
+                        val fade = 1f - (k - hiCut).toFloat() / max(1, (nBins - hiCut) / 2)
+                        diff *= fade.coerceIn(0f, 1f)
+                    }
+                    val g = exp(diff)
+                    smoothGain[k] = smoothGain[k] * 0.35f + g * 0.65f
                 }
-                val g = exp(diff)
-                smoothGain[k] = smoothGain[k] * 0.35f + g * 0.65f
+            } else {
+                for (k in 0 until nBins) smoothGain[k] = smoothGain[k] * 0.7f + 0.3f
             }
         } else {
-            for (k in 0 until nBins) smoothGain[k] = smoothGain[k] * 0.7f + 0.3f
+            for (k in 0 until nBins) smoothGain[k] = 1f
         }
 
-        // 5. Lọc không lệch pha lên phổ gốc và ghép chồng lấn (OLA)
+        // 2. FFT phổ gốc + Khử tiếng quạt/ồn nền Wiener thích ứng
         fft(specRe, specIm, false)
-        specRe[0] *= smoothGain[0]; specIm[0] *= smoothGain[0]
-        for (k in 1 until nBins - 1) {
-            val g = smoothGain[k]
-            specRe[k] *= g; specIm[k] *= g
-            val mirror = n - k
-            specRe[mirror] *= g; specIm[mirror] *= g
+
+        if (!noiseInit) {
+            for (k in 0 until nBins) noisePsd[k] = specRe[k] * specRe[k] + specIm[k] * specIm[k]
+            minFrameE = frameE + 1e-9f
+            noiseInit = true
+        } else {
+            if (frameE < minFrameE) minFrameE = minFrameE * 0.80f + frameE * 0.20f
+            else minFrameE = minFrameE * 1.0015f + 1e-9f
         }
-        val nyq = nBins - 1
-        specRe[nyq] *= smoothGain[nyq]; specIm[nyq] *= smoothGain[nyq]
+        val isQuiet = frameE < minFrameE * 2.5f
+
+        for (k in 0 until nBins) {
+            val psd = specRe[k] * specRe[k] + specIm[k] * specIm[k]
+            if (isQuiet) noisePsd[k] = noisePsd[k] * 0.85f + psd * 0.15f
+            else if (psd < noisePsd[k]) noisePsd[k] = noisePsd[k] * 0.90f + psd * 0.10f
+
+            val wiener = ((psd - 2.0f * noisePsd[k]) / (psd + 1e-9f)).coerceIn(0.10f, 1.0f)
+            val totalGain = smoothGain[k] * wiener
+            specRe[k] *= totalGain
+            specIm[k] *= totalGain
+            if (k in 1 until (nBins - 1)) {
+                val m = n - k
+                specRe[m] *= totalGain
+                specIm[m] *= totalGain
+            }
+        }
 
         fft(specRe, specIm, true)
         for (i in 0 until n) outAcc[i] += specRe[i] * 0.5f
