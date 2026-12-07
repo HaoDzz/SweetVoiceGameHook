@@ -1,9 +1,9 @@
 <resources>
     <style name="Theme.SweetVoice" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="colorPrimary">#EC4899</item>
-        <item name="colorPrimaryVariant">#BE185D</item>
-        <item name="colorSecondary">#A855F7</item>
-        <item name="android:statusBarColor">#090910</item>
-        <item name="android:navigationBarColor">#090910</item>
+        <item name="colorPrimary">#FF3CAC</item>
+        <item name="colorPrimaryVariant">#C026D3</item>
+        <item name="colorSecondary">#784BA0</item>
+        <item name="android:statusBarColor">#07060D</item>
+        <item name="android:navigationBarColor">#07060D</item>
     </style>
 </resources>

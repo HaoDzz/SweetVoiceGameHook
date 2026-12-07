@@ -10,62 +10,16 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingHorizontal="20dp"
-        android:paddingTop="24dp"
-        android:paddingBottom="32dp">
+        android:paddingHorizontal="18dp"
+        android:paddingTop="22dp"
+        android:paddingBottom="34dp">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="SweetVoice Studio"
-            android:textColor="#FFFFFF"
-            android:textSize="25sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:text="TD-PSOLA Formant Engine • v3.0"
-            android:textColor="#9490B5"
-            android:textSize="12sp" />
-
-        <LinearLayout
-            android:id="@+id/layoutStatusPill"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:background="@drawable/bg_pill_status_off"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="14dp"
-            android:paddingVertical="7dp">
-
-            <View
-                android:id="@+id/viewStatusDot"
-                android:layout_width="8dp"
-                android:layout_height="8dp"
-                android:background="@drawable/bg_dot_off" />
-
-            <TextView
-                android:id="@+id/tvStatus"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:text="Đang kiểm tra LSPosed..."
-                android:textColor="#FB7185"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
+        <!-- Header -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:background="@drawable/bg_card_accent"
             android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:padding="16dp">
+            android:orientation="horizontal">
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -76,17 +30,79 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Đổi giọng trực tiếp vào game"
+                    android:text="SweetVoice Pro"
                     android:textColor="#FFFFFF"
-                    android:textSize="16sp"
+                    android:textSize="26sp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="LPC Vocal Tract + Cubic WSOLA • v4.0"
+                    android:textColor="#9A94BF"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/layoutStatusPill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_pill_status_off"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="6dp">
+
+                <View
+                    android:id="@+id/viewStatusDot"
+                    android:layout_width="8dp"
+                    android:layout_height="8dp"
+                    android:background="@drawable/bg_dot_off" />
+
+                <TextView
+                    android:id="@+id/tvStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:text="LSPosed OFF"
+                    android:textColor="#FB7185"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Hero Power Card -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_card_hero"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:padding="18dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Chèn giọng nữ vào mic game"
+                    android:textColor="#FFFFFF"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvPowerSub"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
                     android:layout_marginTop="3dp"
-                    android:text="Tách riêng Cao độ &amp; Cổ họng nữ thật"
-                    android:textColor="#B5AFD6"
+                    android:text="Đang bật • Tự đổi ngay khi mở mic trong trận"
+                    android:textColor="#C9B6E4"
                     android:textSize="12sp" />
             </LinearLayout>
 
@@ -96,6 +112,7 @@
                 android:layout_height="wrap_content" />
         </LinearLayout>
 
+        <!-- Live Studio & Auto Calibrate Card -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -104,24 +121,103 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <TextView
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:letterSpacing="0.08"
-                android:text="THỬ GIỌNG NGAY TẠI CHỖ"
-                android:textColor="#F472B6"
-                android:textSize="11sp"
-                android:textStyle="bold" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:letterSpacing="0.08"
+                    android:text="PHÒNG THU &amp; ĐO GIỌNG THẬT"
+                    android:textColor="#FF6BC4"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnLiveMonitor"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:background="@drawable/bg_btn_secondary"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="10dp"
+                    android:text="Nghe Live (Tai nghe)"
+                    android:textAllCaps="false"
+                    android:textColor="#D8D2F5"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <!-- Live Animated Equalizer -->
+            <com.sweetvoice.gamehook.VoiceVisualizerView
+                android:id="@+id/visualizerView"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="10dp" />
+
+            <!-- Pitch Analyzer Strip -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_chip_hz"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="10dp">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/tvBaseHz"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Giọng gốc: Chưa đo (bấm Thu mẫu)"
+                        android:textColor="#B8B2D9"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:id="@+id/tvTargetHz"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Sau đổi: ~230 Hz (Chuẩn nữ ngọt)"
+                        android:textColor="#F472B6"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnAutoCalibrate"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:alpha="0.45"
+                    android:background="@drawable/bg_btn_calibrate"
+                    android:enabled="false"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="12dp"
+                    android:text="Căn tự động"
+                    android:textAllCaps="false"
+                    android:textColor="#F3E8FF"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/tvTestHint"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="Thu 1 câu nhẹ hơi rồi chọn lần lượt 3 kiểu Video bên dưới và bấm Nghe lại."
-                android:textColor="#9E99BD"
-                android:textSize="12sp" />
+                android:layout_marginTop="8dp"
+                android:text="Bấm Thu mẫu nói 3–5 giây rồi bấm Căn tự động để khóa đúng giọng nữ theo cổ họng của bạn."
+                android:textColor="#918BB3"
+                android:textSize="11sp" />
 
+            <!-- 3 Action Buttons -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -131,41 +227,56 @@
                 <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/btnRecordTest"
                     android:layout_width="0dp"
-                    android:layout_height="44dp"
+                    android:layout_height="42dp"
                     android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
+                    android:layout_weight="1.2"
                     android:background="@drawable/bg_btn_primary"
-                    android:text="Thu âm thử"
+                    android:text="Thu mẫu"
                     android:textAllCaps="false"
                     android:textColor="#FFFFFF"
-                    android:textSize="13sp"
+                    android:textSize="12sp"
                     android:textStyle="bold" />
 
                 <androidx.appcompat.widget.AppCompatButton
-                    android:id="@+id/btnPlayTest"
+                    android:id="@+id/btnPlayFemale"
                     android:layout_width="0dp"
-                    android:layout_height="44dp"
-                    android:layout_marginStart="6dp"
+                    android:layout_height="42dp"
+                    android:layout_marginEnd="6dp"
                     android:layout_weight="1"
-                    android:alpha="0.5"
+                    android:alpha="0.45"
                     android:background="@drawable/bg_btn_secondary"
                     android:enabled="false"
-                    android:text="Nghe lại"
+                    android:text="Nghe nữ"
                     android:textAllCaps="false"
-                    android:textColor="#E2DFF7"
-                    android:textSize="13sp"
+                    android:textColor="#F472B6"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/btnPlayRaw"
+                    android:layout_width="0dp"
+                    android:layout_height="42dp"
+                    android:layout_weight="0.9"
+                    android:alpha="0.45"
+                    android:background="@drawable/bg_btn_secondary"
+                    android:enabled="false"
+                    android:text="Nghe gốc"
+                    android:textAllCaps="false"
+                    android:textColor="#C4BFE0"
+                    android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </LinearLayout>
 
+        <!-- 4 Rich Voice Profile Cards -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
             android:layout_marginBottom="10dp"
             android:letterSpacing="0.08"
-            android:text="GIỌNG MẪU THEO VIDEO"
-            android:textColor="#8E89B0"
+            android:text="CHỌN MẪU GIỌNG THEO VIDEO"
+            android:textColor="#8A84AD"
             android:textSize="11sp"
             android:textStyle="bold" />
 
@@ -174,31 +285,65 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal">
 
-            <androidx.appcompat.widget.AppCompatButton
-                android:id="@+id/btnPresetV1"
+            <LinearLayout
+                android:id="@+id/cardPresetV1"
                 android:layout_width="0dp"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_preset_active"
-                android:text="Ngọt Miền Nam (V1)"
-                android:textAllCaps="false"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+                android:clickable="true"
+                android:focusable="true"
+                android:orientation="vertical"
+                android:padding="14dp">
 
-            <androidx.appcompat.widget.AppCompatButton
-                android:id="@+id/btnPresetV2"
+                <TextView
+                    android:id="@+id/tvPresetV1Title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Ngọt Miền Nam"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="Video 1 • Tròn chữ, ấm"
+                    android:textColor="#B9B0DE"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/cardPresetV2"
                 android:layout_width="0dp"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_preset_idle"
-                android:text="Nhẹ Nhàng (V2)"
-                android:textAllCaps="false"
-                android:textColor="#CFCBE6"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+                android:clickable="true"
+                android:focusable="true"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <TextView
+                    android:id="@+id/tvPresetV2Title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Nhẹ Nhàng ASMR"
+                    android:textColor="#D8D2F5"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="Video 2 • Mềm hơi, êm"
+                    android:textColor="#9790BA"
+                    android:textSize="11sp" />
+            </LinearLayout>
         </LinearLayout>
 
         <LinearLayout
@@ -207,33 +352,68 @@
             android:layout_marginTop="10dp"
             android:orientation="horizontal">
 
-            <androidx.appcompat.widget.AppCompatButton
-                android:id="@+id/btnPresetV3"
+            <LinearLayout
+                android:id="@+id/cardPresetV3"
                 android:layout_width="0dp"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
                 android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_preset_idle"
-                android:text="Bạn Gái Nũng Nịu (V3)"
-                android:textAllCaps="false"
-                android:textColor="#CFCBE6"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+                android:clickable="true"
+                android:focusable="true"
+                android:orientation="vertical"
+                android:padding="14dp">
 
-            <androidx.appcompat.widget.AppCompatButton
-                android:id="@+id/btnPresetOriginal"
+                <TextView
+                    android:id="@+id/tvPresetV3Title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Bạn Gái Nũng Nịu"
+                    android:textColor="#D8D2F5"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="Video 3 • Mảnh, trẻ"
+                    android:textColor="#9790BA"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/cardPresetRaw"
                 android:layout_width="0dp"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_preset_idle"
-                android:text="Giọng Gốc"
-                android:textAllCaps="false"
-                android:textColor="#CFCBE6"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+                android:clickable="true"
+                android:focusable="true"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <TextView
+                    android:id="@+id/tvPresetRawTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Giọng Gốc"
+                    android:textColor="#D8D2F5"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:text="Tắt hiệu ứng • 1.00x"
+                    android:textColor="#9790BA"
+                    android:textSize="11sp" />
+            </LinearLayout>
         </LinearLayout>
 
+        <!-- Pro Studio Mixer Card -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -246,175 +426,70 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.08"
-                android:text="TINH CHỈNH TÁCH BIỆT"
-                android:textColor="#8E89B0"
+                android:text="BẢNG MIXER CHUYÊN SÂU"
+                android:textColor="#8A84AD"
                 android:textSize="11sp"
                 android:textStyle="bold" />
 
+            <!-- 1. Pitch -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Cao độ giọng nữ (Pitch)"
-                    android:textColor="#EAE7FA"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/tvPitchVal"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_value_badge"
-                    android:paddingHorizontal="10dp"
-                    android:paddingVertical="3dp"
-                    android:text="1.68x"
-                    android:textColor="#F472B6"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Cao độ giọng nữ (Pitch)" android:textColor="#ECE9FC" android:textSize="13sp" />
+                <TextView android:id="@+id/tvPitchVal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_value_badge" android:paddingHorizontal="10dp" android:paddingVertical="3dp" android:text="1.76x" android:textColor="#FF6BC4" android:textSize="12sp" android:textStyle="bold" />
             </LinearLayout>
+            <SeekBar android:id="@+id/seekPitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:max="120" android:progress="76" android:progressDrawable="@drawable/seekbar_track" android:splitTrack="false" android:thumb="@drawable/seekbar_thumb" />
 
-            <SeekBar
-                android:id="@+id/seekPitch"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:max="110"
-                android:progress="68"
-                android:progressDrawable="@drawable/seekbar_track"
-                android:splitTrack="false"
-                android:thumb="@drawable/seekbar_thumb" />
-
+            <!-- 2. Formant LPC -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Độ mảnh cổ họng nữ (Formant)"
-                    android:textColor="#EAE7FA"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/tvFormantVal"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_value_badge"
-                    android:paddingHorizontal="10dp"
-                    android:paddingVertical="3dp"
-                    android:text="1.19x"
-                    android:textColor="#F472B6"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Độ mảnh cổ họng (Formant LPC)" android:textColor="#ECE9FC" android:textSize="13sp" />
+                <TextView android:id="@+id/tvFormantVal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_value_badge" android:paddingHorizontal="10dp" android:paddingVertical="3dp" android:text="1.20x" android:textColor="#FF6BC4" android:textSize="12sp" android:textStyle="bold" />
             </LinearLayout>
+            <SeekBar android:id="@+id/seekFormant" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:max="40" android:progress="20" android:progressDrawable="@drawable/seekbar_track" android:splitTrack="false" android:thumb="@drawable/seekbar_thumb" />
 
-            <SeekBar
-                android:id="@+id/seekFormant"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:max="45"
-                android:progress="19"
-                android:progressDrawable="@drawable/seekbar_track"
-                android:splitTrack="false"
-                android:thumb="@drawable/seekbar_thumb" />
-
+            <!-- 3. Warmth / Chest Cut -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Hơi thở mềm / ASMR (Breathiness)"
-                    android:textColor="#EAE7FA"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/tvBreathVal"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_value_badge"
-                    android:paddingHorizontal="10dp"
-                    android:paddingVertical="3dp"
-                    android:text="32%"
-                    android:textColor="#F472B6"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Cắt ồm nam &amp; làm ấm giọng" android:textColor="#ECE9FC" android:textSize="13sp" />
+                <TextView android:id="@+id/tvWarmthVal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_value_badge" android:paddingHorizontal="10dp" android:paddingVertical="3dp" android:text="55%" android:textColor="#FF6BC4" android:textSize="12sp" android:textStyle="bold" />
             </LinearLayout>
+            <SeekBar android:id="@+id/seekWarmth" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:max="100" android:progress="55" android:progressDrawable="@drawable/seekbar_track" android:splitTrack="false" android:thumb="@drawable/seekbar_thumb" />
 
-            <SeekBar
-                android:id="@+id/seekBreath"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:max="100"
-                android:progress="32"
-                android:progressDrawable="@drawable/seekbar_track"
-                android:splitTrack="false"
-                android:thumb="@drawable/seekbar_thumb" />
-
+            <!-- 4. Breathiness -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Độ êm &amp; ngọt giọng (Softness)"
-                    android:textColor="#EAE7FA"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/tvSoftVal"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_value_badge"
-                    android:paddingHorizontal="10dp"
-                    android:paddingVertical="3dp"
-                    android:text="55%"
-                    android:textColor="#F472B6"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Hơi thở mềm (ASMR / Nữ tính)" android:textColor="#ECE9FC" android:textSize="13sp" />
+                <TextView android:id="@+id/tvBreathVal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_value_badge" android:paddingHorizontal="10dp" android:paddingVertical="3dp" android:text="30%" android:textColor="#FF6BC4" android:textSize="12sp" android:textStyle="bold" />
             </LinearLayout>
+            <SeekBar android:id="@+id/seekBreath" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:max="100" android:progress="30" android:progressDrawable="@drawable/seekbar_track" android:splitTrack="false" android:thumb="@drawable/seekbar_thumb" />
 
-            <SeekBar
-                android:id="@+id/seekSoft"
+            <!-- 5. Silk / Anti-Harsh -->
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:max="100"
-                android:progress="55"
-                android:progressDrawable="@drawable/seekbar_track"
-                android:splitTrack="false"
-                android:thumb="@drawable/seekbar_thumb" />
+                android:layout_marginTop="16dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Độ mượt &amp; khử tiếng gắt (Silk)" android:textColor="#ECE9FC" android:textSize="13sp" />
+                <TextView android:id="@+id/tvSilkVal" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/bg_value_badge" android:paddingHorizontal="10dp" android:paddingVertical="3dp" android:text="60%" android:textColor="#FF6BC4" android:textSize="12sp" android:textStyle="bold" />
+            </LinearLayout>
+            <SeekBar android:id="@+id/seekSilk" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:max="100" android:progress="60" android:progressDrawable="@drawable/seekbar_track" android:splitTrack="false" android:thumb="@drawable/seekbar_thumb" />
         </LinearLayout>
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:paddingHorizontal="4dp"
-            android:text="Bí quyết giống video nhất: Nói thả lỏng, nhỏ và nhẹ hơi hơn bình thường một chút; nếu giọng thật bạn hơi trầm thì tăng Pitch lên 1.75x–1.90x và giữ Formant quanh 1.18x–1.24x."
-            android:textColor="#7D789C"
-            android:textSize="12sp" />
     </LinearLayout>
 </ScrollView>
