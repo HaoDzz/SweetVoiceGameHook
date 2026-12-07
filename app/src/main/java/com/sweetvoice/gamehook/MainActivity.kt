@@ -38,26 +38,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     private lateinit var prefs: SharedPreferences
-
     private lateinit var layoutStatusPill: LinearLayout
     private lateinit var viewStatusDot: View
     private lateinit var tvStatus: TextView
     private lateinit var switchEnable: SwitchCompat
-
     private lateinit var btnRecordTest: AppCompatButton
     private lateinit var btnPlayTest: AppCompatButton
     private lateinit var tvTestHint: TextView
-
     private lateinit var btnPresetNatural: AppCompatButton
     private lateinit var btnPresetSweet: AppCompatButton
     private lateinit var btnPresetCute: AppCompatButton
     private lateinit var btnPresetOriginal: AppCompatButton
-
     private lateinit var tvPitchVal: TextView
     private lateinit var tvClarityVal: TextView
     private lateinit var tvSweetVal: TextView
     private lateinit var tvSmoothVal: TextView
-
     private lateinit var seekPitch: SeekBar
     private lateinit var seekClarity: SeekBar
     private lateinit var seekSweet: SeekBar
@@ -73,7 +68,6 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
-
         bindViews()
 
         prefs = try {
@@ -100,21 +94,17 @@ class MainActivity : AppCompatActivity() {
         viewStatusDot = findViewById(R.id.viewStatusDot)
         tvStatus = findViewById(R.id.tvStatus)
         switchEnable = findViewById(R.id.switchEnable)
-
         btnRecordTest = findViewById(R.id.btnRecordTest)
         btnPlayTest = findViewById(R.id.btnPlayTest)
         tvTestHint = findViewById(R.id.tvTestHint)
-
         btnPresetNatural = findViewById(R.id.btnPresetNatural)
         btnPresetSweet = findViewById(R.id.btnPresetSweet)
         btnPresetCute = findViewById(R.id.btnPresetCute)
         btnPresetOriginal = findViewById(R.id.btnPresetOriginal)
-
         tvPitchVal = findViewById(R.id.tvPitchVal)
         tvClarityVal = findViewById(R.id.tvClarityVal)
         tvSweetVal = findViewById(R.id.tvSweetVal)
         tvSmoothVal = findViewById(R.id.tvSmoothVal)
-
         seekPitch = findViewById(R.id.seekPitch)
         seekClarity = findViewById(R.id.seekClarity)
         seekSweet = findViewById(R.id.seekSweet)
@@ -122,21 +112,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadSavedSettings() {
-        val enabled = prefs.getBoolean(KEY_ENABLED, true)
-        val pitch = prefs.getFloat(KEY_PITCH, 1.24f)
-        val clarity = prefs.getFloat(KEY_CLARITY, 0.45f)
-        val sweet = prefs.getFloat(KEY_SWEET, 0.50f)
-        val smooth = prefs.getFloat(KEY_SMOOTH, 0.65f)
-        val presetId = prefs.getInt(KEY_PRESET, 1)
-
-        switchEnable.isChecked = enabled
-        seekPitch.progress = ((pitch - 1.0f) * 100f).toInt().coerceIn(0, 50)
-        seekClarity.progress = (clarity * 100f).toInt().coerceIn(0, 100)
-        seekSweet.progress = (sweet * 100f).toInt().coerceIn(0, 100)
-        seekSmooth.progress = (smooth * 100f).toInt().coerceIn(0, 100)
-
+        switchEnable.isChecked = prefs.getBoolean(KEY_ENABLED, true)
+        seekPitch.progress = ((prefs.getFloat(KEY_PITCH, 1.24f) - 1.0f) * 100f).toInt().coerceIn(0, 50)
+        seekClarity.progress = (prefs.getFloat(KEY_CLARITY, 0.45f) * 100f).toInt().coerceIn(0, 100)
+        seekSweet.progress = (prefs.getFloat(KEY_SWEET, 0.50f) * 100f).toInt().coerceIn(0, 100)
+        seekSmooth.progress = (prefs.getFloat(KEY_SMOOTH, 0.65f) * 100f).toInt().coerceIn(0, 100)
         updateLabels()
-        highlightPreset(presetId)
+        highlightPreset(prefs.getInt(KEY_PRESET, 1))
     }
 
     private fun setupListeners() {
@@ -147,10 +129,7 @@ class MainActivity : AppCompatActivity() {
         val seekListener = object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
                 updateLabels()
-                if (fromUser) {
-                    highlightPreset(0)
-                    saveSliders(0)
-                }
+                if (fromUser) { highlightPreset(0); saveSliders(0) }
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
@@ -167,19 +146,10 @@ class MainActivity : AppCompatActivity() {
         btnPresetOriginal.setOnClickListener { applyPreset(4, 0, 0, 0, 0) }
 
         btnRecordTest.setOnClickListener {
-            if (isRecording) {
-                isRecording = false
-            } else {
-                startRecordWithPermission()
-            }
+            if (isRecording) isRecording = false else startRecordWithPermission()
         }
-
         btnPlayTest.setOnClickListener {
-            if (isPlaying) {
-                isPlaying = false
-            } else {
-                playProcessedSample()
-            }
+            if (isPlaying) isPlaying = false else playProcessedSample()
         }
     }
 
@@ -194,12 +164,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun highlightPreset(activeId: Int) {
-        val map = listOf(
-            1 to btnPresetNatural,
-            2 to btnPresetSweet,
-            3 to btnPresetCute,
-            4 to btnPresetOriginal
-        )
+        val map = listOf(1 to btnPresetNatural, 2 to btnPresetSweet, 3 to btnPresetCute, 4 to btnPresetOriginal)
         for ((id, btn) in map) {
             if (id == activeId) {
                 btn.setBackgroundResource(R.drawable.bg_preset_active)
@@ -212,32 +177,24 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateLabels() {
-        val pitch = 1.0f + seekPitch.progress / 100f
-        tvPitchVal.text = String.format(Locale.US, "%.2fx", pitch)
+        tvPitchVal.text = String.format(Locale.US, "%.2fx", 1.0f + seekPitch.progress / 100f)
         tvClarityVal.text = "${seekClarity.progress}%"
         tvSweetVal.text = "${seekSweet.progress}%"
         tvSmoothVal.text = "${seekSmooth.progress}%"
     }
 
     private fun saveSliders(presetId: Int) {
-        val pitch = 1.0f + seekPitch.progress / 100f
-        val clarity = seekClarity.progress / 100f
-        val sweet = seekSweet.progress / 100f
-        val smooth = seekSmooth.progress / 100f
-
         prefs.edit()
-            .putFloat(KEY_PITCH, pitch)
-            .putFloat(KEY_CLARITY, clarity)
-            .putFloat(KEY_SWEET, sweet)
-            .putFloat(KEY_SMOOTH, smooth)
+            .putFloat(KEY_PITCH, 1.0f + seekPitch.progress / 100f)
+            .putFloat(KEY_CLARITY, seekClarity.progress / 100f)
+            .putFloat(KEY_SWEET, seekSweet.progress / 100f)
+            .putFloat(KEY_SMOOTH, seekSmooth.progress / 100f)
             .putInt(KEY_PRESET, presetId)
             .apply()
     }
 
     private fun startRecordWithPermission() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
-            != PackageManager.PERMISSION_GRANTED
-        ) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), REQ_AUDIO_PERM)
             return
         }
@@ -265,16 +222,8 @@ class MainActivity : AppCompatActivity() {
             val sr = 44100
             val minBuf = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             val recorder = try {
-                AudioRecord(
-                    MediaRecorder.AudioSource.VOICE_COMMUNICATION,
-                    sr,
-                    AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT,
-                    maxOf(minBuf * 2, 4096)
-                )
-            } catch (e: Exception) {
-                null
-            }
+                AudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(minBuf * 2, 4096))
+            } catch (e: Exception) { null }
 
             if (recorder == null || recorder.state != AudioRecord.STATE_INITIALIZED) {
                 isRecording = false
@@ -286,11 +235,10 @@ class MainActivity : AppCompatActivity() {
                 return@Thread
             }
 
-            val maxSamples = sr * 8 // tối đa 8 giây
+            val maxSamples = sr * 8
             val buffer = ShortArray(maxSamples)
             var totalRead = 0
             val chunk = ShortArray(1024)
-
             try {
                 recorder.startRecording()
                 while (isRecording && totalRead < maxSamples) {
@@ -351,25 +299,10 @@ class MainActivity : AppCompatActivity() {
                 previewEngine.processShorts(processed, 0, processed.size)
             }
 
-            val minBuf = AudioTrack.getMinBufferSize(
-                recordedSampleRate,
-                AudioFormat.CHANNEL_OUT_MONO,
-                AudioFormat.ENCODING_PCM_16BIT
-            )
+            val minBuf = AudioTrack.getMinBufferSize(recordedSampleRate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
             val track = AudioTrack.Builder()
-                .setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build()
-                )
-                .setAudioFormat(
-                    AudioFormat.Builder()
-                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                        .setSampleRate(recordedSampleRate)
-                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                        .build()
-                )
+                .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(recordedSampleRate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
                 .setBufferSizeInBytes(maxOf(minBuf * 2, 4096))
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build()
@@ -377,9 +310,8 @@ class MainActivity : AppCompatActivity() {
             try {
                 track.play()
                 var offset = 0
-                val step = 1024
                 while (isPlaying && offset < processed.size) {
-                    val len = minOf(step, processed.size - offset)
+                    val len = minOf(1024, processed.size - offset)
                     track.write(processed, offset, len)
                     offset += len
                 }

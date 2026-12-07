@@ -26,40 +26,28 @@ class VoiceChangerHook : IXposedHookLoadPackage {
     override fun handleLoadPackage(lpparam: XC_LoadPackage.LoadPackageParam) {
         if (lpparam.packageName == "android" || lpparam.packageName == MODULE_PACKAGE) return
 
-        prefs = XSharedPreferences(MODULE_PACKAGE, MainActivity.PREFS_NAME).apply {
-            makeWorldReadable()
-        }
+        prefs = XSharedPreferences(MODULE_PACKAGE, MainActivity.PREFS_NAME).apply { makeWorldReadable() }
         syncConfig(force = true)
 
         val shortHook = createGuardedHook { param ->
             val read = param.result as? Int ?: return@createGuardedHook
             if (read <= 0) return@createGuardedHook
-            val data = param.args[0] as ShortArray
-            val offset = param.args[1] as Int
-            dspEngine.processShorts(data, offset, read)
+            dspEngine.processShorts(param.args[0] as ShortArray, param.args[1] as Int, read)
         }
-
         val byteHook = createGuardedHook { param ->
             val read = param.result as? Int ?: return@createGuardedHook
             if (read <= 1) return@createGuardedHook
-            val data = param.args[0] as ByteArray
-            val offset = param.args[1] as Int
-            dspEngine.processPcm16Bytes(data, offset, read)
+            dspEngine.processPcm16Bytes(param.args[0] as ByteArray, param.args[1] as Int, read)
         }
-
         val bufferHook = createGuardedHook { param ->
             val read = param.result as? Int ?: return@createGuardedHook
             if (read <= 1) return@createGuardedHook
-            val buffer = param.args[0] as ByteBuffer
-            dspEngine.processByteBuffer(buffer, read)
+            dspEngine.processByteBuffer(param.args[0] as ByteBuffer, read)
         }
-
         val floatHook = createGuardedHook { param ->
             val read = param.result as? Int ?: return@createGuardedHook
             if (read <= 0) return@createGuardedHook
-            val data = param.args[0] as FloatArray
-            val offset = param.args[1] as Int
-            dspEngine.processFloats(data, offset, read)
+            dspEngine.processFloats(param.args[0] as FloatArray, param.args[1] as Int, read)
         }
 
         hookSafe(shortHook, ShortArray::class.java, Int::class.javaPrimitiveType!!, Int::class.javaPrimitiveType!!)
@@ -82,12 +70,8 @@ class VoiceChangerHook : IXposedHookLoadPackage {
     private fun createGuardedHook(processor: (XC_MethodHook.MethodHookParam) -> Unit): XC_MethodHook {
         return object : XC_MethodHook() {
             override fun beforeHookedMethod(param: MethodHookParam) {
-                if (inHookGuard.get() == true) {
-                    param.setObjectExtra(SKIP_KEY, true)
-                } else {
-                    inHookGuard.set(true)
-                    param.setObjectExtra(SKIP_KEY, false)
-                }
+                if (inHookGuard.get() == true) param.setObjectExtra(SKIP_KEY, true)
+                else { inHookGuard.set(true); param.setObjectExtra(SKIP_KEY, false) }
             }
 
             override fun afterHookedMethod(param: MethodHookParam) {
@@ -96,9 +80,7 @@ class VoiceChangerHook : IXposedHookLoadPackage {
                     syncConfig(force = false)
                     if (isEnabled) {
                         val rec = param.thisObject as? AudioRecord
-                        if (rec != null) {
-                            dspEngine.configure(rec.sampleRate, rec.channelCount)
-                        }
+                        if (rec != null) dspEngine.configure(rec.sampleRate, rec.channelCount)
                         processor(param)
                     }
                 } finally {
@@ -112,7 +94,6 @@ class VoiceChangerHook : IXposedHookLoadPackage {
         val now = System.currentTimeMillis()
         if (!force && now - lastSyncTime < 400L) return
         lastSyncTime = now
-
         val p = prefs ?: return
         p.reload()
         isEnabled = p.getBoolean(MainActivity.KEY_ENABLED, true)
